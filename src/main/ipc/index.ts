@@ -8,7 +8,9 @@ import { countFiles, getFile, indexOfFile, listFiles, scoresByRoot } from '../db
 import { applyThemeSetting, isDark } from '../theme';
 import { scanner } from '../scan';
 import { copyName, cropCopy, trimCopy } from '../media/edit';
-import { ocrLanguages, recognize } from '../media/ocr';
+import { cancelDownload, downloadLanguage, ocrCatalog, ocrLanguages, recognize, removeLanguage } from '../media/ocr';
+import { createTag, deleteTag, tagUsage, updateTag } from '../db/tags';
+import type { TagInput } from '../../shared/tags';
 import { cancelPreview, mediaInfo, preparePreview, textPreview, videoFrames } from '../media/preview';
 import { clearThumbCache, thumbCacheInfo } from '../media/thumbs';
 import type { ClashChoice, CopyKind, CropRect, SummaryGroup } from '../../shared/types';
@@ -45,6 +47,12 @@ function assertRect(v: unknown): CropRect {
   return { x: assertNum(r.x, 'x'), y: assertNum(r.y, 'y'), width: assertNum(r.width, 'width'), height: assertNum(r.height, 'height') };
 }
 
+function assertTagInput(v: unknown): TagInput {
+  const o = (v ?? {}) as Record<string, unknown>;
+  const str = (x: unknown) => (typeof x === 'string' ? x : '');
+  return { label: str(o.label), shortcut: str(o.shortcut), folder: str(o.folder) };
+}
+
 function optionalId(v: unknown): number | null {
   return v === null || v === undefined ? null : assertInt(v);
 }
@@ -59,6 +67,24 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.sessionSetLastFile, (_e, id: unknown) => setLastFile(optionalId(id)));
 
   ipcMain.handle(IPC.tagsList, () => listTags());
+  ipcMain.handle(IPC.tagsCreate, (_e, input: unknown) => createTag(assertTagInput(input)));
+  ipcMain.handle(IPC.tagsUpdate, (_e, id: unknown, input: unknown) => updateTag(assertInt(id), assertTagInput(input)));
+  ipcMain.handle(IPC.tagsUsage, (_e, id: unknown) => tagUsage(assertInt(id)));
+  ipcMain.handle(IPC.tagsRemove, (_e, id: unknown) => {
+    const n = deleteTag(assertInt(id));
+    scanner.emit(); // scores and seeker colours change
+    return n;
+  });
+  ipcMain.handle(IPC.tagsPickFolder, async (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const opts: Electron.OpenDialogOptions = { properties: ['openDirectory', 'createDirectory'] };
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0];
+  });
+  ipcMain.handle(IPC.ocrCatalog, () => ocrCatalog());
+  ipcMain.handle(IPC.ocrDownload, (_e, code: unknown) => downloadLanguage(assertString(code, 'code')));
+  ipcMain.handle(IPC.ocrCancelDownload, (_e, code: unknown) => cancelDownload(assertString(code, 'code')));
+  ipcMain.handle(IPC.ocrRemove, (_e, code: unknown) => removeLanguage(assertString(code, 'code')));
   ipcMain.handle(IPC.reviewDecide, (_e, id: unknown, decision: unknown, tagId: unknown) => {
     const file = decide(assertInt(id), assertDecision(decision), optionalId(tagId));
     scanner.emit(true); // scores changed

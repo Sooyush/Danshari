@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { MEDIA_SCHEME } from './shared/media';
-import { IPC, type ActionProgress, type DanshariApi, type MediaProgress, type ScanStatus } from './shared/types';
+import { IPC, type ActionProgress, type DanshariApi, type MediaProgress, type OcrDownloadEvent, type ScanStatus } from './shared/types';
 
 const api: DanshariApi = {
   app: {
@@ -24,6 +24,11 @@ const api: DanshariApi = {
   },
   tags: {
     list: () => ipcRenderer.invoke(IPC.tagsList),
+    create: (input) => ipcRenderer.invoke(IPC.tagsCreate, input),
+    update: (id, input) => ipcRenderer.invoke(IPC.tagsUpdate, id, input),
+    usage: (id) => ipcRenderer.invoke(IPC.tagsUsage, id),
+    remove: (id) => ipcRenderer.invoke(IPC.tagsRemove, id),
+    pickFolder: () => ipcRenderer.invoke(IPC.tagsPickFolder),
   },
   review: {
     decide: (id, decision, tagId) => ipcRenderer.invoke(IPC.reviewDecide, id, decision, tagId),
@@ -63,6 +68,15 @@ const api: DanshariApi = {
   },
   ocr: {
     languages: () => ipcRenderer.invoke(IPC.ocrLanguages),
+    catalog: () => ipcRenderer.invoke(IPC.ocrCatalog),
+    download: (code) => ipcRenderer.invoke(IPC.ocrDownload, code),
+    cancelDownload: (code) => ipcRenderer.invoke(IPC.ocrCancelDownload, code),
+    remove: (code) => ipcRenderer.invoke(IPC.ocrRemove, code),
+    onDownload: (cb) => {
+      const handler = (_e: Electron.IpcRendererEvent, ev: OcrDownloadEvent) => cb(ev);
+      ipcRenderer.on(IPC.ocrDownloadEvent, handler);
+      return () => ipcRenderer.removeListener(IPC.ocrDownloadEvent, handler);
+    },
     recognize: (id, lang) => ipcRenderer.invoke(IPC.ocrRecognize, id, lang),
   },
   shell: {

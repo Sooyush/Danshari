@@ -263,6 +263,31 @@ export interface ActionProgress {
   total: number;
 }
 
+// ---------- settings ----------
+
+export type TagSaveResult =
+  | { ok: true; tag: Tag }
+  | { ok: false; errors: Partial<Record<'label' | 'shortcut' | 'folder', string>> };
+
+export type OcrLangState = 'bundled' | 'installed' | 'available' | 'downloading';
+
+export interface OcrLangInfo {
+  code: string;
+  name: string;
+  bytes: number;
+  state: OcrLangState;
+  /** 0..1 while downloading. */
+  progress?: number;
+}
+
+export interface OcrDownloadEvent {
+  code: string;
+  state: OcrLangState;
+  progress?: number;
+  /** Set when a download failed (not when cancelled). */
+  error?: string;
+}
+
 /** API exposed on window.danshari by the preload script. */
 export interface DanshariApi {
   app: {
@@ -285,6 +310,14 @@ export interface DanshariApi {
   };
   tags: {
     list(): Promise<Tag[]>;
+    create(input: { label: string; shortcut: string; folder: string }): Promise<TagSaveResult>;
+    /** Applies to all files with the tag (they reference it by id). */
+    update(id: number, input: { label: string; shortcut: string; folder: string }): Promise<TagSaveResult>;
+    /** Files with this tag. */
+    usage(id: number): Promise<number>;
+    /** Files with it become plain keep. Not undoable; not in the undo history. */
+    remove(id: number): Promise<number>;
+    pickFolder(): Promise<string | null>;
   };
   review: {
     decide(fileId: number, decision: Decision, tagId: number | null): Promise<FileEntry | null>;
@@ -327,7 +360,15 @@ export interface DanshariApi {
     onProgress(cb: (p: MediaProgress) => void): () => void;
   };
   ocr: {
+    /** Installed languages (for the OCR picker). */
     languages(): Promise<OcrLanguage[]>;
+    /** Every language with size and state (Settings). */
+    catalog(): Promise<OcrLangInfo[]>;
+    download(code: string): Promise<void>;
+    cancelDownload(code: string): Promise<void>;
+    /** Downloaded language file goes to the Trash. */
+    remove(code: string): Promise<void>;
+    onDownload(cb: (e: OcrDownloadEvent) => void): () => void;
     recognize(fileId: number, lang: string): Promise<OcrResult>;
   };
   shell: {
@@ -381,6 +422,17 @@ export const IPC = {
   rootsScores: 'roots:scores',
   sessionSetLastFile: 'session:setLastFile',
   tagsList: 'tags:list',
+  tagsCreate: 'tags:create',
+  tagsUpdate: 'tags:update',
+  tagsUsage: 'tags:usage',
+  tagsRemove: 'tags:remove',
+  tagsPickFolder: 'tags:pickFolder',
+  ocrCatalog: 'ocr:catalog',
+  ocrDownload: 'ocr:download',
+  ocrCancelDownload: 'ocr:cancelDownload',
+  ocrRemove: 'ocr:remove',
+  /** main to renderer event */
+  ocrDownloadEvent: 'ocr:downloadEvent',
   reviewDecide: 'review:decide',
   reviewUndo: 'review:undo',
   reviewNextUndecided: 'review:nextUndecided',
