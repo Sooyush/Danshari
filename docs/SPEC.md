@@ -12,8 +12,9 @@ in this repo. Do not re-scaffold. App name: Danshari.
 - OCR: tesseract.js. Crop: cropperjs (UI) + sharp (saving). Video: ffmpeg-static +
   fluent-ffmpeg. Scanning: custom recursive fs.promises.opendir (no dependency), yielding files
   progressively in recursion order.
-- HEIC/HEIF and camera RAW previews: prebuilt sharp cannot read these. Decode via
-  ffmpeg or a dedicated decoder (e.g. heic-decode, libraw-based) to a preview.
+- HEIC/HEIF and camera RAW previews: prebuilt sharp cannot read these. Try ffmpeg;
+  if that fails too, show the can't-decode state (Open file opens it in the default
+  app). No dedicated HEIC/RAW decoder.
 - Native modules (better-sqlite3, sharp) and the ffmpeg binary must be excluded from
   the webpack bundle and packaged correctly.
 
@@ -137,9 +138,9 @@ in this repo. Do not re-scaffold. App name: Danshari.
 - Can't decode (any type): "Can't preview this file", detected type + reason, path,
   Open file + Open file folder. Arrow keys still work.
 - Images: all image formats should be viewable. Formats Chromium shows natively are
-  displayed directly; others are converted to a preview (sharp, ffmpeg, or a
-  dedicated HEIC/RAW decoder). If a format still can't be decoded, use the
-  can't-decode state.
+  displayed directly; others are converted to a preview (sharp, then ffmpeg).
+  If a format still can't be decoded (e.g. HEIC/RAW ffmpeg can't read), use the
+  can't-decode state; Open file opens it in the default app, like any other type.
   - OCR button: split view (image | text). Text editable/selectable, Copy button,
     language picker. English bundled with the app (works offline). Settings offer
     downloading additional languages. OCR works from the preview, so it is
@@ -219,6 +220,10 @@ in this repo. Do not re-scaffold. App name: Danshari.
   downloading (progress + Cancel), installed (Remove). Search field.
 - Downloaded languages work offline.
 
+## SETTINGS — THUMBNAILS
+- Shows the thumbnail cache size. "Clear thumbnails" (confirmed) moves the cache
+  folder to the Trash; thumbnails are made again when shown.
+
 ## SETTINGS — APPEARANCE
 - Theme: System / Light / Dark (default System). Applies immediately. Persisted in
   session settings.
@@ -250,7 +255,7 @@ in this repo. Do not re-scaffold. App name: Danshari.
    creation and clash handling (+ bulk toggle), path updates, results/failure
    screen (+ Copy list), post-action rescan.
 8. Settings: tags (incl. validation, delete → plain keep, not undoable),
-   OCR languages, Appearance.
+   OCR languages, thumbnail cache, Appearance.
 9. README with run and build commands.
 
 Keep the code modular per feature:

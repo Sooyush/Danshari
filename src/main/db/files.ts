@@ -201,3 +201,28 @@ export function scoresByRoot(): RootScore[] {
     )
     .all() as RootScore[];
 }
+
+/**
+ * A new file made from `afterId` (crop/trim copy): inserted directly after it,
+ * Pending Review. The next rescan re-sorts it into its natural position.
+ */
+export function insertAfter(afterId: number, filePath: string, size: number, mtime: number): FileEntry | null {
+  const db = getDb();
+  return db.transaction(() => {
+    const orig = db.prepare('SELECT root_id, order_index FROM files WHERE id = ?').get(afterId) as
+      | { root_id: number; order_index: number }
+      | undefined;
+    if (!orig) return null;
+    const next = db
+      .prepare('SELECT MIN(order_index) AS n FROM files WHERE root_id = ? AND order_index > ?')
+      .get(orig.root_id, orig.order_index) as { n: number | null };
+    const order = next.n === null ? orig.order_index + 1 : (orig.order_index + next.n) / 2;
+    const res = db
+      .prepare(
+        "INSERT OR IGNORE INTO files (root_id, path, order_index, size, mtime, status, tag_id, kind) VALUES (?, ?, ?, ?, ?, 'pending', NULL, 'file')",
+      )
+      .run(orig.root_id, filePath, order, size, Math.trunc(mtime));
+    if (res.changes === 0) return null;
+    return getFile(Number(res.lastInsertRowid));
+  })();
+}

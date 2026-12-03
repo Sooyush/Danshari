@@ -1,34 +1,15 @@
-import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { app, protocol } from 'electron';
-import ffmpegStatic from 'ffmpeg-static';
+import { app, protocol, shell } from 'electron';
 import sharp from 'sharp';
 import { IMAGE_EXT, THUMB_PX, THUMB_SCHEME, VIDEO_EXT, extOf } from '../../shared/media';
-import type { FileEntry } from '../../shared/types';
+import type { CacheInfo, FileEntry } from '../../shared/types';
 import { getFile } from '../db/files';
 import { getDb } from '../db/index';
-
-/** Must run before app ready. */
-export function registerThumbScheme(): void {
-  protocol.registerSchemesAsPrivileged([
-    { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
-  ]);
-}
+import { grabFrame } from './ffmpeg';
+import { fileKey } from './keys';
 
 let cacheDir = '';
-
-/** ffmpeg binary; unpacked from the asar archive when packaged. */
-export function ffmpegPath(): string | null {
-  const p = ffmpegStatic;
-  return p ? p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`) : null;
-}
-
-/** Cache key: path + size + modified time. A changed file gets a new thumbnail. */
-function cacheKey(f: FileEntry): string {
-  return createHash('sha1').update(`${f.path}\0${f.size}\0${f.mtime}`).digest('hex');
-}
 
 // --- work queue: newest request first, so the tiles in view load before ones scrolled past ---
 const MAX_JOBS = 3;
@@ -57,37 +38,7 @@ const inFlight = new Map<string, Promise<Buffer | null>>();
 /** Keys that could not be decoded this run; not retried. */
 const failed = new Set<string>();
 
-function runFfmpeg(args: string[], timeoutMs = 20_000): Promise<Buffer | null> {
-  const bin = ffmpegPath();
-  if (!bin) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    const proc = spawn(bin, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    const chunks: Buffer[] = [];
-    const timer = setTimeout(() => proc.kill(), timeoutMs);
-    proc.stdout.on('data', (c: Buffer) => chunks.push(c));
-    proc.on('error', () => {
-      clearTimeout(timer);
-      resolve(null);
-    });
-    proc.on('close', () => {
-      clearTimeout(timer);
-      const out = Buffer.concat(chunks);
-      resolve(out.length > 0 ? out : null);
-    });
-  });
-}
-
-/** One frame as PNG, scaled and cropped to a square. */
-function ffmpegFrame(file: string, seek: string | null): Promise<Buffer | null> {
-  const vf = `scale=${THUMB_PX}:${THUMB_PX}:force_original_aspect_ratio=increase,crop=${THUMB_PX}:${THUMB_PX}`;
-  return runFfmpeg([
-    '-hide_banner', '-loglevel', 'error', '-nostdin',
-    ...(seek ? ['-ss', seek] : []),
-    '-i', file,
-    '-frames:v', '1', '-an', '-vf', vf,
-    '-f', 'image2pipe', '-c:v', 'png', '-',
-  ]);
-}
+const SQUARE = `scale=${THUMB_PX}:${THUMB_PX}:force_original_aspect_ratio=increase,crop=${THUMB_PX}:${THUMB_PX}`;
 
 const toWebp = (input: Buffer | string) =>
   sharp(input, { failOn: 'none', animated: false })
@@ -103,13 +54,13 @@ async function render(f: FileEntry): Promise<Buffer | null> {
       return await toWebp(f.path);
     } catch {
       // e.g. HEIC: not in sharp's prebuilt decoders; ffmpeg may manage.
-      const png = await ffmpegFrame(f.path, null);
+      const png = await grabFrame(f.path, null, SQUARE);
       return png ? toWebp(png) : null;
     }
   }
   if (VIDEO_EXT.has(ext)) {
     // A second in avoids black lead-in frames; very short clips fall back to the first frame.
-    const png = (await ffmpegFrame(f.path, '1')) ?? (await ffmpegFrame(f.path, null));
+    const png = (await grabFrame(f.path, 1, SQUARE)) ?? (await grabFrame(f.path, null, SQUARE));
     return png ? toWebp(png) : null;
   }
   return null;
@@ -144,7 +95,7 @@ export async function thumbnailFor(fileId: number): Promise<Buffer | null> {
   const ext = extOf(f.name);
   if (!IMAGE_EXT.has(ext) && !VIDEO_EXT.has(ext)) return null;
 
-  const key = cacheKey(f);
+  const key = fileKey(f);
   if (failed.has(key)) return null;
   const hit = await cached(key);
   if (hit) return hit;
@@ -177,4 +128,38 @@ export async function initThumbnails(): Promise<void> {
       headers: { 'content-type': 'image/webp', 'cache-control': 'max-age=31536000, immutable' },
     });
   });
+}
+
+async function dirInfo(dir: string): Promise<CacheInfo> {
+  let files = 0;
+  let bytes = 0;
+  try {
+    for (const name of await fs.readdir(dir)) {
+      const st = await fs.stat(path.join(dir, name)).catch(() => null);
+      if (st?.isFile()) {
+        files++;
+        bytes += st.size;
+      }
+    }
+  } catch {
+    // no cache yet
+  }
+  return { files, bytes };
+}
+
+export function thumbCacheInfo(): Promise<CacheInfo> {
+  return dirInfo(cacheDir);
+}
+
+/**
+ * Clear the thumbnail cache: the folder goes to the Trash (never deleted
+ * outright), then an empty one is made. Thumbnails regenerate when shown.
+ */
+export async function clearThumbCache(): Promise<CacheInfo> {
+  const { files } = await dirInfo(cacheDir);
+  if (files > 0) await shell.trashItem(cacheDir);
+  await fs.mkdir(cacheDir, { recursive: true });
+  getDb().prepare('DELETE FROM thumbnails').run();
+  failed.clear();
+  return dirInfo(cacheDir);
 }

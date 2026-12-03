@@ -1,0 +1,229 @@
+{
+  "$comment": "Hidden & system file knowledge. First matching entry wins. match: name (exact, case-insensitive) | glob (* and ?, case-insensitive, file name only) | folder (a parent folder name; glob allowed). recommendation: keep | delete. To extend, add an entry.",
+  "version": 1,
+  "generic": {
+    "title": "Hidden file",
+    "recommendation": "keep",
+    "plain": "A hidden file. Apps and the system create these to store settings or data they need. If you don't know what made it, keeping it is the safe choice.",
+    "technical": "File name starts with a dot (Unix hidden-file convention) or is otherwise not shown by default in Finder / Explorer. Not in Danshari's knowledge list, so no specific advice."
+  },
+  "entries": [
+    {
+      "match": { "name": ".DS_Store" },
+      "title": "Finder folder settings",
+      "recommendation": "delete",
+      "plain": "A small file your Mac makes to remember how this folder looks (icon positions, view style). Safe to remove; it comes back if needed.",
+      "technical": "Desktop Services Store, written by macOS Finder per folder. Holds view options, icon positions and window geometry. Regenerated on demand; deleting only resets the folder's view settings."
+    },
+    {
+      "match": { "glob": "._*" },
+      "title": "Mac resource file (AppleDouble)",
+      "recommendation": "delete",
+      "plain": "A companion file a Mac leaves next to a file when copying it to a drive that isn't Mac-formatted (USB stick, network share). Not needed on Windows or once the copy is done.",
+      "technical": "AppleDouble \"._\" shadow file carrying the resource fork and extended attributes (tags, Finder info, quarantine) of the file with the same name, on filesystems without native xattr support (FAT, exFAT, SMB). Deleting loses those attributes, not the file's content."
+    },
+    {
+      "match": { "name": "Thumbs.db" },
+      "title": "Windows thumbnail cache",
+      "recommendation": "delete",
+      "plain": "Windows stores picture previews for this folder here, so thumbnails show faster. Safe to remove; Windows rebuilds it if needed.",
+      "technical": "Per-folder thumbnail cache (OLE compound file) written by Windows Explorer, mainly XP-era and on network shares. Modern Windows keeps a central cache in %LocalAppData%\\Microsoft\\Windows\\Explorer instead."
+    },
+    {
+      "match": { "glob": "ehthumbs*.db" },
+      "title": "Windows Media Center thumbnail cache",
+      "recommendation": "delete",
+      "plain": "Old Windows video-thumbnail cache. Safe to remove.",
+      "technical": "ehthumbs.db / ehthumbs_vista.db, thumbnail caches created by Windows Media Center for video files. Regenerated on demand."
+    },
+    {
+      "match": { "name": "desktop.ini" },
+      "title": "Windows folder settings",
+      "recommendation": "keep",
+      "plain": "Tells Windows how to show this folder: a custom icon, a translated name (like \"Documents\"), or a special view. Removing it can change how the folder looks or is named.",
+      "technical": "Folder customization file read by Windows Explorer ([.ShellClassInfo]: IconResource, LocalizedResourceName, InfoTip). Usually marked hidden + system. Harmless to keep; deleting reverts the folder's appearance."
+    },
+    {
+      "match": { "glob": "*:Zone.Identifier" },
+      "title": "Download origin marker",
+      "recommendation": "delete",
+      "plain": "A note Windows attaches to downloaded files to remember they came from the internet. This copy got separated from its file and does nothing on its own.",
+      "technical": "Zone.Identifier NTFS alternate data stream (Mark of the Web: ZoneId, ReferrerUrl, HostUrl). Appears as a separate \"name:Zone.Identifier\" file when copied to a filesystem without ADS support (e.g. WSL, Linux, some shares)."
+    },
+    {
+      "match": { "glob": "*.Zone.Identifier" },
+      "title": "Download origin marker",
+      "recommendation": "delete",
+      "plain": "A note Windows attaches to downloaded files to remember they came from the internet. This copy got separated from its file and does nothing on its own.",
+      "technical": "Zone.Identifier alternate data stream saved as a regular file after copying off NTFS. Contains ZoneId and the download URL."
+    },
+    {
+      "match": { "name": "Icon\r" },
+      "title": "Mac custom folder icon",
+      "recommendation": "keep",
+      "plain": "Holds the custom icon you (or an app) set for this folder on a Mac. If removed, the folder goes back to the plain folder icon.",
+      "technical": "File named \"Icon\" + carriage return; the icon is stored in its resource fork and the folder's Finder info has the custom-icon flag set."
+    },
+    {
+      "match": { "name": ".localized" },
+      "title": "Mac folder-name translation marker",
+      "recommendation": "keep",
+      "plain": "An empty marker that lets macOS show this folder's name in your language. Removing it may make system folder names appear in English.",
+      "technical": "Empty flag file. Finder shows the folder's localized display name (from the system's or the bundle's .localized resources) when present."
+    },
+    {
+      "match": { "name": ".VolumeIcon.icns" },
+      "title": "Drive icon",
+      "recommendation": "keep",
+      "plain": "The custom icon this drive shows on a Mac.",
+      "technical": "Volume icon in ICNS format at a volume root, used by Finder when the volume has the custom-icon flag."
+    },
+    {
+      "match": { "name": ".apdisk" },
+      "title": "Mac network-disk info",
+      "recommendation": "delete",
+      "plain": "Leftover information a Mac stores on network drives. Safe to remove.",
+      "technical": "Property list written by macOS on AFP/SMB shares and Time Capsule volumes (share and disk metadata). Recreated when needed."
+    },
+    {
+      "match": { "name": ".com.apple.timemachine.donotpresent" },
+      "title": "Time Machine marker",
+      "recommendation": "keep",
+      "plain": "Tells your Mac not to offer this drive for Time Machine backups.",
+      "technical": "Empty marker at a volume root; suppresses the \"use this disk for Time Machine?\" prompt."
+    },
+    {
+      "match": { "glob": ".FBC*" },
+      "title": "Old Mac search index",
+      "recommendation": "delete",
+      "plain": "Search data from very old versions of macOS. Not used anymore.",
+      "technical": ".FBCIndex / .FBCLockFolder: Find By Content index from Mac OS 9 / early Mac OS X, superseded by Spotlight."
+    },
+    {
+      "match": { "name": ".LSOverride" },
+      "title": "Mac app default override",
+      "recommendation": "keep",
+      "plain": "A Mac setting that controls which app opens files here.",
+      "technical": "Launch Services override file; rarely seen. Keep unless you know it is stale."
+    },
+    {
+      "match": { "glob": "~$*" },
+      "title": "Microsoft Office lock file",
+      "recommendation": "delete",
+      "plain": "Word, Excel or PowerPoint makes this while a document is open so others can't edit it at the same time. If the document is closed, it's a leftover and safe to remove.",
+      "technical": "Owner file (~$name) holding the name of the user editing the document. Normally removed when the document closes; stays behind after a crash. Do not delete while the document is open."
+    },
+    {
+      "match": { "glob": ".~lock.*#" },
+      "title": "LibreOffice lock file",
+      "recommendation": "delete",
+      "plain": "LibreOffice makes this while a document is open. If the document is closed, it's a leftover from a crash and safe to remove.",
+      "technical": ".~lock.<name># lock file (user, host, time). Left behind after improper exit, which makes the document appear locked by someone else."
+    },
+    {
+      "match": { "name": ".nomedia" },
+      "title": "Android media-scanner opt-out",
+      "recommendation": "keep",
+      "plain": "Tells Android phones not to show pictures and videos from this folder in the gallery. Removing it makes them show up.",
+      "technical": "Empty marker file. Android's MediaScanner skips folders that contain it."
+    },
+    {
+      "match": { "name": ".picasa.ini" },
+      "title": "Picasa album info",
+      "recommendation": "keep",
+      "plain": "Settings the old Google Picasa app saved for photos in this folder, such as stars, captions and recognized faces. Only useful if you still use those details.",
+      "technical": "INI file written by Picasa per folder (stars, edits, face rectangles, album membership). Picasa was discontinued in 2016."
+    },
+    {
+      "match": { "name": ".directory" },
+      "title": "KDE folder settings",
+      "recommendation": "keep",
+      "plain": "The Linux KDE file manager stores this folder's icon and view settings here.",
+      "technical": "Desktop-entry style file written by Dolphin/Konqueror (Plasma 5 and earlier) with Icon and view properties. Plasma 6 uses extended attributes instead."
+    },
+    {
+      "match": { "glob": "*~" },
+      "title": "Editor backup copy",
+      "recommendation": "delete",
+      "plain": "An automatic backup a text editor made of the file with the same name (without the ~). Usually safe to remove once you're happy with the current version.",
+      "technical": "Backup file written by editors such as Emacs, gedit or nano on save (name~)."
+    },
+    {
+      "match": { "folder": ".git" },
+      "title": "Git repository data",
+      "recommendation": "keep",
+      "plain": "Part of the version history of a project tracked with Git. Removing files here can break the project's history.",
+      "technical": "Inside a .git directory (objects, refs, index, config). Managed by Git; edit only with git commands."
+    },
+    {
+      "match": { "folder": ".Spotlight-V100" },
+      "title": "Mac search index",
+      "recommendation": "keep",
+      "plain": "Part of the index your Mac uses to search this drive. Managed by the system.",
+      "technical": "Spotlight metadata store at a volume root. Rebuilt automatically, but the system manages it; use mdutil to reset instead of deleting files."
+    },
+    {
+      "match": { "folder": ".fseventsd" },
+      "title": "Mac file change log",
+      "recommendation": "keep",
+      "plain": "A log your Mac keeps of changes on this drive, used by backups and search. Managed by the system.",
+      "technical": "FSEvents log at a volume root, used by Time Machine and Spotlight to find changed files."
+    },
+    {
+      "match": { "folder": ".DocumentRevisions-V100" },
+      "title": "Mac document versions",
+      "recommendation": "keep",
+      "plain": "Earlier versions of documents your Mac saves automatically. Managed by the system.",
+      "technical": "Versions/revisiond store for auto-saved document revisions at a volume root."
+    },
+    {
+      "match": { "folder": ".TemporaryItems" },
+      "title": "Mac temporary items",
+      "recommendation": "keep",
+      "plain": "Temporary files a Mac keeps on this drive while apps are working. Usually cleaned up by the system.",
+      "technical": "Per-volume temporary directory used by macOS (also \"Temporary Items\" on AFP shares)."
+    },
+    {
+      "match": { "folder": ".Trashes" },
+      "title": "Mac trash on this drive",
+      "recommendation": "keep",
+      "plain": "Files you already moved to the Trash on a Mac. Empty the Trash on that Mac to remove them for good.",
+      "technical": "Per-volume trash directory (.Trashes/<uid>) used by Finder on non-boot volumes."
+    },
+    {
+      "match": { "folder": ".Trash-*" },
+      "title": "Linux trash on this drive",
+      "recommendation": "keep",
+      "plain": "Files already moved to the trash on a Linux computer. Empty the trash there to remove them for good.",
+      "technical": "freedesktop.org trash directory (.Trash-<uid>/files and info) on removable or secondary volumes."
+    },
+    {
+      "match": { "folder": "$RECYCLE.BIN" },
+      "title": "Windows Recycle Bin",
+      "recommendation": "keep",
+      "plain": "Files already in the Windows Recycle Bin. Empty the Recycle Bin to remove them for good.",
+      "technical": "Per-volume, per-user (SID) recycle folder. $R* files are the deleted items, $I* files hold their original path and deletion time."
+    },
+    {
+      "match": { "folder": "System Volume Information" },
+      "title": "Windows system data",
+      "recommendation": "keep",
+      "plain": "Data Windows keeps about this drive, such as restore points and indexing. Managed by the system.",
+      "technical": "Hidden system folder at a volume root (System Restore, Volume Shadow Copy, indexing database, tracking). Normally not accessible to users."
+    },
+    {
+      "match": { "folder": ".AppleDouble" },
+      "title": "Mac resource files (network share)",
+      "recommendation": "delete",
+      "plain": "Mac file details stored on a network drive. Not needed unless Macs use this share.",
+      "technical": "Netatalk/AFP AppleDouble directory holding resource forks and extended attributes for files in the parent folder."
+    },
+    {
+      "match": { "glob": ".Apple*" },
+      "title": "Mac network-share leftovers",
+      "recommendation": "delete",
+      "plain": "Leftover data from Mac file sharing. Safe to remove.",
+      "technical": ".AppleDB / .AppleDesktop: Netatalk/AFP server databases (CNID, desktop database). Recreated if the share is used again."
+    }
+  ]
+}

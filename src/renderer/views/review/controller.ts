@@ -7,7 +7,9 @@ export type Toast =
   /** Stays until the next key. */
   | { kind: 'end'; left: number }
   /** Stays until more files arrive or the scan ends. */
-  | { kind: 'waiting' };
+  | { kind: 'waiting' }
+  /** Viewer messages (saved copy, copied text, errors). */
+  | { kind: 'info'; text: string; warn: boolean };
 
 export interface ReviewUi {
   render(): void;

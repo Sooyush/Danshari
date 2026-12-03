@@ -83,6 +83,128 @@ export interface RemoveRootResult {
   decisionsLost: number;
 }
 
+// ---------- media (viewers) ----------
+
+export type MediaCategory =
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'text'
+  | 'pdf'
+  | 'archive'
+  | 'document'
+  | 'executable'
+  | 'font'
+  | 'database'
+  | 'binary'
+  | 'empty'
+  | 'unreadable';
+
+/** What a file is, by content (magic bytes / text detection), not extension. */
+export interface Sniffed {
+  category: MediaCategory;
+  /** Short format name: "JPEG", "MKV", "HEIC", "UTF-8". */
+  format: string;
+  /** Human label: "JPEG image", "Plain text (UTF-8)". */
+  label: string;
+  /** Text only: detected encoding. */
+  encoding?: string;
+}
+
+/** How the viewer can show the file. */
+export type Presentation =
+  /** Image Chromium shows natively, served as-is. */
+  | 'image'
+  /** Image converted to a preview first (TIFF, HEIC, RAW…). */
+  | 'image-preview'
+  /** Video/audio Chromium plays (may still fall back to transcode on error). */
+  | 'media'
+  /** Video/audio that needs a transcoded preview. */
+  | 'media-transcode'
+  | 'text'
+  | 'none';
+
+export interface MediaInfo {
+  fileId: number;
+  sniffed: Sniffed;
+  presentation: Presentation;
+  /** Pixels (images: after EXIF orientation; video: coded size). */
+  width?: number;
+  height?: number;
+  /** Seconds. */
+  duration?: number;
+  /** Why it can't be shown, when presentation is 'none'. */
+  reason?: string;
+  /** Crop: only for formats sharp can write; else the format name for the warning. */
+  croppable: boolean;
+  /** Trim: video only. */
+  trimmable: boolean;
+  /** Hidden/system file info panel, when it applies. */
+  hidden: HiddenInfo | null;
+}
+
+export interface HiddenInfo {
+  title: string;
+  recommendation: 'keep' | 'delete';
+  plain: string;
+  technical: string;
+  /** False for the generic explanation of an unknown hidden file. */
+  known: boolean;
+}
+
+export type PreviewResult = { ok: true; url: string; transcoded: boolean } | { ok: false; reason: string };
+
+export interface TextPreview {
+  text: string;
+  encoding: string;
+  /** Characters in the whole file. */
+  total: number;
+}
+
+export interface MediaProgress {
+  fileId: number;
+  op: 'transcode' | 'trim';
+  /** 0..1, or -1 when unknown. */
+  ratio: number;
+}
+
+/** Crop rectangle as fractions (0..1) of the upright image. */
+export interface CropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type CopyKind = 'crop' | 'trim';
+
+export interface CopyName {
+  /** Default name: "<name>_crop.<ext>". */
+  name: string;
+  exists: boolean;
+  /** First free "<name>_crop (n).<ext>". */
+  suggestion: string;
+}
+
+export type SaveCopyResult =
+  | { kind: 'saved'; file: FileEntry }
+  /** Never overwritten: pick another name. */
+  | { kind: 'exists'; name: string; suggestion: string }
+  | { kind: 'invalid'; reason: string }
+  | { kind: 'failed'; reason: string };
+
+export interface OcrLanguage {
+  code: string;
+  name: string;
+}
+
+export type OcrResult = { ok: true; text: string; ms: number } | { ok: false; reason: string };
+
+export interface CacheInfo {
+  files: number;
+  bytes: number;
+}
+
 /** API exposed on window.danshari by the preload script. */
 export interface DanshariApi {
   app: {
@@ -130,6 +252,38 @@ export interface DanshariApi {
     /** 0-based position in review order, or -1. */
     indexOf(id: number): Promise<number>;
   };
+  media: {
+    info(fileId: number): Promise<MediaInfo | null>;
+    /** Original file URL (images shown natively, playable media). */
+    url(fileId: number): string;
+    /** Converted image preview or transcoded media; may take a while (progress events). */
+    preview(fileId: number): Promise<PreviewResult>;
+    /** Stop a running transcode for this file (e.g. moved on). */
+    cancel(fileId: number): Promise<void>;
+    text(fileId: number): Promise<TextPreview | null>;
+    /** Small frames along a video, for the trim strip (data URLs). */
+    frames(fileId: number, count: number): Promise<string[]>;
+    copyName(fileId: number, kind: CopyKind): Promise<CopyName | null>;
+    crop(fileId: number, rect: CropRect, name: string): Promise<SaveCopyResult>;
+    trim(fileId: number, start: number, end: number, name: string): Promise<SaveCopyResult>;
+    onProgress(cb: (p: MediaProgress) => void): () => void;
+  };
+  ocr: {
+    languages(): Promise<OcrLanguage[]>;
+    recognize(fileId: number, lang: string): Promise<OcrResult>;
+  };
+  shell: {
+    openFile(fileId: number): Promise<string>;
+    showFile(fileId: number): Promise<void>;
+    /** Reveal a sibling of this file by name (e.g. an existing crop copy). */
+    showSibling(fileId: number, name: string): Promise<void>;
+    copyText(text: string): Promise<void>;
+  };
+  thumbs: {
+    cacheInfo(): Promise<CacheInfo>;
+    /** Moves the thumbnail cache folder to the Trash. */
+    clearCache(): Promise<CacheInfo>;
+  };
   scan: {
     status(): Promise<ScanStatus>;
     /** Rescan the folder containing this file, and its subfolders. */
@@ -167,4 +321,22 @@ export const IPC = {
   scanRescanAll: 'scan:rescanAll',
   /** main to renderer event */
   scanStatusEvent: 'scan:statusEvent',
+  mediaInfo: 'media:info',
+  mediaPreview: 'media:preview',
+  mediaCancel: 'media:cancel',
+  mediaText: 'media:text',
+  mediaFrames: 'media:frames',
+  mediaCopyName: 'media:copyName',
+  mediaCrop: 'media:crop',
+  mediaTrim: 'media:trim',
+  /** main to renderer event */
+  mediaProgress: 'media:progress',
+  ocrLanguages: 'ocr:languages',
+  ocrRecognize: 'ocr:recognize',
+  shellOpenFile: 'shell:openFile',
+  shellShowFile: 'shell:showFile',
+  shellShowSibling: 'shell:showSibling',
+  shellCopyText: 'shell:copyText',
+  thumbsCacheInfo: 'thumbs:cacheInfo',
+  thumbsClearCache: 'thumbs:clearCache',
 } as const;

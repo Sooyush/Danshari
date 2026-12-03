@@ -1,4 +1,5 @@
-import { BrowserWindow, dialog, ipcMain } from 'electron';
+import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import path from 'node:path';
 import { IPC, type Decision, type SessionSettings } from '../../shared/types';
 import { getSession, setLastFile, updateSettings } from '../db/session';
 import { decide, listTags, nextUndecided, undecidedCount, undo } from '../review';
@@ -6,6 +7,11 @@ import { addRoot, countDecisions, listRoots, removeRoot } from '../db/roots';
 import { countFiles, getFile, indexOfFile, listFiles, scoresByRoot } from '../db/files';
 import { applyThemeSetting, isDark } from '../theme';
 import { scanner } from '../scan';
+import { copyName, cropCopy, trimCopy } from '../media/edit';
+import { ocrLanguages, recognize } from '../media/ocr';
+import { cancelPreview, mediaInfo, preparePreview, textPreview, videoFrames } from '../media/preview';
+import { clearThumbCache, thumbCacheInfo } from '../media/thumbs';
+import type { CopyKind, CropRect } from '../../shared/types';
 
 function assertString(v: unknown, name: string): string {
   if (typeof v !== 'string' || v.length === 0) throw new TypeError(`${name} must be a string`);
@@ -25,6 +31,16 @@ const DECISIONS: Decision[] = ['delete', 'keep', 'later'];
 function assertDecision(v: unknown): Decision {
   if (!DECISIONS.includes(v as Decision)) throw new TypeError('invalid decision');
   return v as Decision;
+}
+
+function assertNum(v: unknown, name = 'value'): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new TypeError(`${name} must be a number`);
+  return v;
+}
+
+function assertRect(v: unknown): CropRect {
+  const r = (v ?? {}) as Record<string, unknown>;
+  return { x: assertNum(r.x, 'x'), y: assertNum(r.y, 'y'), width: assertNum(r.width, 'width'), height: assertNum(r.height, 'height') };
 }
 
 function optionalId(v: unknown): number | null {
@@ -91,6 +107,45 @@ export function registerIpc(): void {
     scanner.rescanFolderOf(assertInt(id)),
   );
   ipcMain.handle(IPC.scanRescanAll, () => scanner.scanAll());
+
+  // ---- media / viewers ----
+  ipcMain.handle(IPC.mediaInfo, (_e, id: unknown) => mediaInfo(assertInt(id)));
+  ipcMain.handle(IPC.mediaPreview, (_e, id: unknown) => preparePreview(assertInt(id)));
+  ipcMain.handle(IPC.mediaCancel, (_e, id: unknown) => cancelPreview(assertInt(id)));
+  ipcMain.handle(IPC.mediaText, (_e, id: unknown) => textPreview(assertInt(id)));
+  ipcMain.handle(IPC.mediaFrames, (_e, id: unknown, count: unknown) => videoFrames(assertInt(id), assertInt(count, 'count')));
+  ipcMain.handle(IPC.mediaCopyName, (_e, id: unknown, kind: unknown) => {
+    if (kind !== 'crop' && kind !== 'trim') throw new TypeError('invalid kind');
+    return copyName(assertInt(id), kind as CopyKind);
+  });
+  ipcMain.handle(IPC.mediaCrop, (_e, id: unknown, rect: unknown, name: unknown) =>
+    cropCopy(assertInt(id), assertRect(rect), assertString(name, 'name')),
+  );
+  ipcMain.handle(IPC.mediaTrim, (_e, id: unknown, start: unknown, end: unknown, name: unknown) =>
+    trimCopy(assertInt(id), assertNum(start), assertNum(end), assertString(name, 'name')),
+  );
+  ipcMain.handle(IPC.ocrLanguages, () => ocrLanguages());
+  ipcMain.handle(IPC.ocrRecognize, (_e, id: unknown, lang: unknown) => recognize(assertInt(id), assertString(lang, 'lang')));
+
+  // ---- shell: only files in the session, by id ----
+  ipcMain.handle(IPC.shellOpenFile, (_e, id: unknown) => {
+    const f = getFile(assertInt(id));
+    return f ? shell.openPath(f.path) : 'File is no longer in the session';
+  });
+  ipcMain.handle(IPC.shellShowFile, (_e, id: unknown) => {
+    const f = getFile(assertInt(id));
+    if (f) shell.showItemInFolder(f.path);
+  });
+  ipcMain.handle(IPC.shellShowSibling, (_e, id: unknown, name: unknown) => {
+    const f = getFile(assertInt(id));
+    const n = path.basename(assertString(name, 'name'));
+    if (f) shell.showItemInFolder(path.join(path.dirname(f.path), n));
+  });
+  ipcMain.handle(IPC.shellCopyText, (_e, text: unknown) => {
+    if (typeof text === 'string') clipboard.writeText(text);
+  });
+  ipcMain.handle(IPC.thumbsCacheInfo, () => thumbCacheInfo());
+  ipcMain.handle(IPC.thumbsClearCache, () => clearThumbCache());
 
   scanner.onStatus((status) => {
     for (const win of BrowserWindow.getAllWindows()) {

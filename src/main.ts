@@ -3,7 +3,10 @@ import started from 'electron-squirrel-startup';
 import { closeDb, openDb } from './main/db';
 import { getSession } from './main/db/session';
 import { registerIpc } from './main/ipc';
-import { initThumbnails, registerThumbScheme } from './main/media/thumbs';
+import { stopOcr } from './main/media/ocr';
+import { initPreviews } from './main/media/preview';
+import { registerMediaSchemes } from './main/media/schemes';
+import { initThumbnails } from './main/media/thumbs';
 import { scanner } from './main/scan';
 import { initTheme } from './main/theme';
 import { createMainWindow } from './main/window';
@@ -19,11 +22,12 @@ if (started) {
 const createWindow = () =>
   createMainWindow(MAIN_WINDOW_WEBPACK_ENTRY, MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY);
 
-registerThumbScheme();
+registerMediaSchemes();
 
 app.whenReady().then(async () => {
   openDb(app.getPath('userData'));
   await initThumbnails();
+  await initPreviews();
   initTheme(getSession().settings.theme);
   registerIpc();
   createWindow();
@@ -44,5 +48,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('will-quit', () => {
+  void stopOcr();
   closeDb();
 });

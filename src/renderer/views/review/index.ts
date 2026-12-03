@@ -1,4 +1,6 @@
-import type { Root, RootScore, Score, Tag } from '../../../shared/types';
+import type { MediaInfo, Root, RootScore, Score, Tag } from '../../../shared/types';
+import { Viewer, type ViewerMode } from '../../viewers';
+import { durationText } from '../../viewers/common';
 import { Seeker } from '../../seeker';
 import type { Ctx, View } from '../../app';
 import { h, icon, replaceChildren } from '../../ui/dom';
@@ -31,7 +33,6 @@ function scoreParts(s: Score, total: string): HTMLElement[] {
 
 /**
  * Review screen: title bar → score row → viewer + side panel → seeker bar → key hints.
- * (Real viewers: stage 6.)
  */
 export function reviewView(ctx: Ctx): View {
   const isMac = ctx.api.app.platform === 'darwin';
@@ -43,7 +44,6 @@ export function reviewView(ctx: Ctx): View {
   const pathEl = h('span', { class: 'path path-start' });
   const scanSlot = h('span');
   const counter = h('span', { class: 'counter' });
-  const stage = h('div', { class: 'viewer-stage' });
   const pickerSlot = h('div');
   const toastSlot = h('div', { class: 'toast-slot', 'aria-live': 'polite' });
   const side = h('aside', { class: 'side-panel' });
@@ -106,6 +106,9 @@ export function reviewView(ctx: Ctx): View {
         );
         stickyToast = true;
         break;
+      case 'info':
+        el = h('div', { class: t.warn ? 'toast warn' : 'toast' }, icon(t.warn ? 'alert-circle' : 'info-circle'), h('span', { class: 'spacer' }, t.text));
+        break;
       case 'waiting':
         el = h('div', { class: 'toast' }, icon('loader-2', 'spin'), h('span', { class: 'spacer' }, 'Waiting for more files… still scanning.'));
         stickyToast = true;
@@ -159,27 +162,85 @@ export function reviewView(ctx: Ctx): View {
     counter.textContent = `${f ? num(ctrl.index + 1) : 0} / ${scanning ? '?' : num(ctx.scan.total)}`;
     rescanBtn.disabled = !f;
 
+    void viewer.show(f, scanning ? 'Looking for files…' : 'No files to review.');
+    renderSide();
+  };
+
+  let mode: ViewerMode = 'view';
+  let meta: { width?: number; height?: number; duration?: number } = {};
+  const viewer = new Viewer({
+    api: ctx.api,
+    setMode: (m) => {
+      mode = m;
+      if (m !== 'view') picker?.close();
+    },
+    notify: (text, warn = false) => showToast({ kind: 'info', text, warn }),
+    onMeta: (m) => {
+      meta = { ...meta, ...m };
+      renderSide();
+    },
+    onInfo: (info) => {
+      meta = {};
+      renderSide(info);
+    },
+  });
+
+  const renderSide = (info: MediaInfo | null = viewer.info) => {
+    const f = ctrl.file;
     if (!f) {
-      replaceChildren(stage, h('div', { class: 'placeholder t2' }, scanning ? 'Looking for files…' : 'No files to review.'));
       replaceChildren(side);
       return;
     }
-    const ext = f.name.includes('.') ? f.name.slice(f.name.lastIndexOf('.') + 1).toUpperCase() : '';
-    replaceChildren(
-      stage,
-      h(
-        'div',
-        { class: 'file-card t2' },
-        icon(f.kind === 'file' ? 'file' : 'link', 'file-card-icon'),
-        h('span', { class: 'mono' }, f.name),
-        h('span', { class: 't3' }, [ext, bytes(f.size)].filter(Boolean).join(' · ')),
-      ),
-    );
+    const w = info?.width ?? meta.width;
+    const hgt = info?.height ?? meta.height;
+    const dur = info?.duration ?? meta.duration;
+    const details: (string | HTMLElement)[] = [];
+    const line = (t: string) => {
+      if (details.length) details.push(h('br'));
+      details.push(t);
+    };
+    if (info) line(info.sniffed.label);
+    line(bytes(f.size));
+    if (w && hgt) line(`${num(w)} × ${num(hgt)}`);
+    if (dur) line(durationText(dur));
+    line(`Modified ${isoDate(f.mtime)}`);
+
+    const hidden = info?.hidden;
     replaceChildren(
       side,
       h('div', { class: 'side-name', title: f.name }, f.name),
-      h('div', { class: 't2' }, bytes(f.size), h('br'), `Modified ${isoDate(f.mtime)}`),
+      h('div', { class: 't2' }, details),
       statusPill(statusOf(f, tags)),
+      hidden
+        ? h(
+            'section',
+            { class: 'about' },
+            h('div', { class: 'about-title' }, hidden.known ? `About this file · ${hidden.title}` : 'About this file'),
+            h(
+              'span',
+              { class: `pill rec rec-${hidden.recommendation}` },
+              icon(hidden.recommendation === 'delete' ? 'trash' : 'check'),
+              `Recommended: ${hidden.recommendation === 'delete' ? 'Delete' : 'Keep'}`,
+            ),
+            h('div', null, h('b', null, 'In plain words'), h('div', { class: 't2' }, hidden.plain)),
+            h('div', null, h('b', null, 'Technical'), h('div', { class: 't2' }, hidden.technical)),
+            h('div', { class: 't3 about-note' }, 'You still decide with the arrow keys.'),
+          )
+        : null,
+      h('span', { class: 'spacer' }),
+      h(
+        'button',
+        {
+          class: 'side-btn',
+          onclick: async () => {
+            const err = await ctx.api.shell.openFile(f.id);
+            if (err) showToast({ kind: 'info', text: `Couldn't open: ${err}`, warn: true });
+          },
+        },
+        icon('external-link'),
+        'Open file',
+      ),
+      h('button', { class: 'side-btn secondary', onclick: () => void ctx.api.shell.showFile(f.id) }, icon('folder'), 'Open file folder'),
     );
   };
 
@@ -217,6 +278,14 @@ export function reviewView(ctx: Ctx): View {
       return;
     }
 
+    // Crop / trim / OCR keys (I, O, Space, Esc) come first.
+    if (viewer.handleKey(e)) {
+      e.preventDefault();
+      return;
+    }
+    // While cropping or trimming, the arrows belong to that tool.
+    if (mode === 'crop' || mode === 'trim') return;
+
     const isAction = undoKey || ['ArrowLeft', 'ArrowRight', 'ArrowUp'].includes(e.key);
     if (!isAction) return;
     e.preventDefault();
@@ -247,7 +316,7 @@ export function reviewView(ctx: Ctx): View {
       settingsButton(() => ctx.go('settings')),
     ),
     scoreRow,
-    h('div', { class: 'review-main' }, h('section', { class: 'viewer' }, stage, pickerSlot, toastSlot), side),
+    h('div', { class: 'review-main' }, h('section', { class: 'viewer' }, viewer.el, pickerSlot, toastSlot), side),
     seeker.el,
     h(
       'footer',
@@ -278,6 +347,7 @@ export function reviewView(ctx: Ctx): View {
       window.clearTimeout(toastTimer);
       offScan();
       seeker.destroy();
+      viewer.destroy();
     },
   };
 }

@@ -26,3 +26,15 @@ export const THUMB_SCHEME = 'thumb';
 
 /** Edge of the cached thumbnail in pixels (48 px tile at 2× density). */
 export const THUMB_PX = 96;
+
+/** Full-size media served by the main process: media://f/<id> (original), media://p/<id> (preview). */
+export const MEDIA_SCHEME = 'media';
+
+/** Detected image formats Chromium shows as-is. */
+export const NATIVE_IMAGE_FORMATS = new Set(['JPEG', 'PNG', 'GIF', 'WEBP', 'AVIF', 'BMP', 'ICO', 'SVG']);
+
+/** Detected formats sharp can write; only these can be cropped. */
+export const CROPPABLE_FORMATS = new Set(['JPEG', 'PNG', 'WEBP', 'AVIF', 'TIFF', 'GIF']);
+
+/** Text preview length. */
+export const TEXT_PREVIEW_CHARS = 1000;

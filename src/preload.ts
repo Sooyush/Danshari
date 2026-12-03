@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import { IPC, type DanshariApi, type ScanStatus } from './shared/types';
+import { MEDIA_SCHEME } from './shared/media';
+import { IPC, type DanshariApi, type MediaProgress, type ScanStatus } from './shared/types';
 
 const api: DanshariApi = {
   app: {
@@ -43,6 +44,36 @@ const api: DanshariApi = {
     list: (offset, limit) => ipcRenderer.invoke(IPC.filesList, offset, limit),
     get: (id) => ipcRenderer.invoke(IPC.filesGet, id),
     indexOf: (id) => ipcRenderer.invoke(IPC.filesIndexOf, id),
+  },
+  media: {
+    info: (id) => ipcRenderer.invoke(IPC.mediaInfo, id),
+    url: (id) => `${MEDIA_SCHEME}://f/${id}`,
+    preview: (id) => ipcRenderer.invoke(IPC.mediaPreview, id),
+    cancel: (id) => ipcRenderer.invoke(IPC.mediaCancel, id),
+    text: (id) => ipcRenderer.invoke(IPC.mediaText, id),
+    frames: (id, count) => ipcRenderer.invoke(IPC.mediaFrames, id, count),
+    copyName: (id, kind) => ipcRenderer.invoke(IPC.mediaCopyName, id, kind),
+    crop: (id, rect, name) => ipcRenderer.invoke(IPC.mediaCrop, id, rect, name),
+    trim: (id, start, end, name) => ipcRenderer.invoke(IPC.mediaTrim, id, start, end, name),
+    onProgress: (cb) => {
+      const handler = (_e: Electron.IpcRendererEvent, p: MediaProgress) => cb(p);
+      ipcRenderer.on(IPC.mediaProgress, handler);
+      return () => ipcRenderer.removeListener(IPC.mediaProgress, handler);
+    },
+  },
+  ocr: {
+    languages: () => ipcRenderer.invoke(IPC.ocrLanguages),
+    recognize: (id, lang) => ipcRenderer.invoke(IPC.ocrRecognize, id, lang),
+  },
+  shell: {
+    openFile: (id) => ipcRenderer.invoke(IPC.shellOpenFile, id),
+    showFile: (id) => ipcRenderer.invoke(IPC.shellShowFile, id),
+    showSibling: (id, name) => ipcRenderer.invoke(IPC.shellShowSibling, id, name),
+    copyText: (text) => ipcRenderer.invoke(IPC.shellCopyText, text),
+  },
+  thumbs: {
+    cacheInfo: () => ipcRenderer.invoke(IPC.thumbsCacheInfo),
+    clearCache: () => ipcRenderer.invoke(IPC.thumbsClearCache),
   },
   scan: {
     status: () => ipcRenderer.invoke(IPC.scanStatus),

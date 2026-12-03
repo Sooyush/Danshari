@@ -4,4 +4,5 @@ export const externalModules = [
   'sharp',
   'ffmpeg-static',
   'fluent-ffmpeg',
+  'tesseract.js',
 ];
