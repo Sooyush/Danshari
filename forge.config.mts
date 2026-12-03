@@ -62,6 +62,9 @@ const config: ForgeConfig = {
     new AutoUnpackNativesPlugin({}),
     new WebpackPlugin({
       mainConfig,
+      // Dev server header; the page's own CSP meta still applies on top.
+      devContentSecurityPolicy:
+        "default-src 'self' 'unsafe-inline' data:; img-src 'self' data: blob: thumb:; media-src 'self' blob:; connect-src 'self' ws:",
       renderer: {
         config: rendererConfig,
         entryPoints: [

@@ -59,7 +59,12 @@ export class ReviewController {
   goTo(fileId: number): Promise<void> {
     return this.run(async () => {
       const f = await this.api.files.get(fileId);
-      if (f) await this.show(f);
+      if (!f) return;
+      if (this.waitingForMore) {
+        this.waitingForMore = false;
+        this.ui.toast(null);
+      }
+      await this.show(f);
     });
   }
 

@@ -17,7 +17,6 @@ interface FileRow {
 }
 
 const COLS = 'f.id, f.root_id, f.path, f.size, f.mtime, f.status, f.tag_id, f.kind';
-const ORDER = 'ORDER BY r.position, f.order_index';
 
 function toEntry(r: FileRow): FileEntry {
   return {
@@ -37,13 +36,33 @@ export function countFiles(): number {
   return (getDb().prepare('SELECT COUNT(*) AS n FROM files').get() as { n: number }).n;
 }
 
+/**
+ * A page of files in review order. Walks roots in order and pages each one
+ * through its (root_id, order_index) index: no full sort per page.
+ */
 export function listFiles(offset: number, limit: number): FileEntry[] {
-  const rows = getDb()
+  const db = getDb();
+  const roots = db
     .prepare(
-      `SELECT ${COLS} FROM files f JOIN roots r ON r.id = f.root_id ${ORDER} LIMIT ? OFFSET ?`,
+      'SELECT r.id, (SELECT COUNT(*) FROM files f WHERE f.root_id = r.id) AS n FROM roots r ORDER BY r.position',
     )
-    .all(limit, offset) as FileRow[];
-  return rows.map(toEntry);
+    .all() as { id: number; n: number }[];
+  const page = db.prepare(
+    `SELECT ${COLS} FROM files f WHERE f.root_id = ? ORDER BY f.order_index LIMIT ? OFFSET ?`,
+  );
+  const out: FileEntry[] = [];
+  for (const r of roots) {
+    if (limit <= 0) break;
+    if (offset >= r.n) {
+      offset -= r.n;
+      continue;
+    }
+    const rows = page.all(r.id, limit, offset) as FileRow[];
+    for (const row of rows) out.push(toEntry(row));
+    limit -= rows.length;
+    offset = 0;
+  }
+  return out;
 }
 
 export function getFile(id: number): FileEntry | null {

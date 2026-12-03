@@ -1,4 +1,5 @@
-import type { Tag } from '../../../shared/types';
+import type { Root, RootScore, Score, Tag } from '../../../shared/types';
+import { Seeker } from '../../seeker';
 import type { Ctx, View } from '../../app';
 import { h, icon, replaceChildren } from '../../ui/dom';
 import { bytes, isoDate, ltr, num } from '../../ui/format';
@@ -18,9 +19,19 @@ function isTyping(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 }
 
+/** "n / total" then OK / TBD / PR; n = decided (kept or to be deleted). */
+function scoreParts(s: Score, total: string): HTMLElement[] {
+  return [
+    h('span', { class: 'mono' }, `${num(s.ok + s.tbd)} / ${total}`),
+    h('span', { class: 'score-ok' }, `OK ${num(s.ok)}`),
+    h('span', { class: 'score-tbd' }, `TBD ${num(s.tbd)}`),
+    h('span', { class: 't2' }, `PR ${num(s.pr)}`),
+  ];
+}
+
 /**
- * Review screen: title bar → viewer + side panel → key hints.
- * (Score row and seeker bar: stage 5. Real viewers: stage 6.)
+ * Review screen: title bar → score row → viewer + side panel → seeker bar → key hints.
+ * (Real viewers: stage 6.)
  */
 export function reviewView(ctx: Ctx): View {
   const isMac = ctx.api.app.platform === 'darwin';
@@ -36,6 +47,10 @@ export function reviewView(ctx: Ctx): View {
   const pickerSlot = h('div');
   const toastSlot = h('div', { class: 'toast-slot', 'aria-live': 'polite' });
   const side = h('aside', { class: 'side-panel' });
+  const scoreRow = h('div', { class: 'score-row' });
+  let roots = new Map<number, Root>();
+  let scores: RootScore[] = [];
+  let scoreReq = 0;
 
   const rescanBtn = h(
     'button',
@@ -100,8 +115,43 @@ export function reviewView(ctx: Ctx): View {
     if (!stickyToast) toastTimer = window.setTimeout(() => toastSlot.replaceChildren(), toastMs());
   };
 
+  const renderScores = () => {
+    const f = ctrl.file;
+    const root = f ? roots.get(f.rootId) : undefined;
+    const rs = f ? scores.find((s) => s.rootId === f.rootId) : undefined;
+    const all = scores.reduce<Score>(
+      (a, s) => ({ total: a.total + s.total, ok: a.ok + s.ok, tbd: a.tbd + s.tbd, pr: a.pr + s.pr }),
+      { total: 0, ok: 0, tbd: 0, pr: 0 },
+    );
+    replaceChildren(
+      scoreRow,
+      root && rs
+        ? [
+            h('span', { class: 'score-root path-start', title: root.path }, ltr(root.path)),
+            ...scoreParts(rs, num(rs.total)),
+          ]
+        : null,
+      h('span', { class: 'spacer' }),
+      h('span', { class: 't3' }, 'All'),
+      ...scoreParts(all, ctx.scan.scanning ? '?' : num(all.total)),
+    );
+  };
+
+  /** Latest request wins. */
+  const refreshScores = async () => {
+    const req = ++scoreReq;
+    const [r, s] = await Promise.all([ctx.api.roots.list(), ctx.api.roots.scores()]);
+    if (req !== scoreReq) return;
+    roots = new Map(r.map((x) => [x.id, x]));
+    scores = s;
+    renderScores();
+  };
+
   const render = () => {
     const f = ctrl.file;
+    seeker.update(ctx.scan.total, ctrl.index);
+    seeker.invalidate();
+    void refreshScores();
     const scanning = ctx.scan.scanning;
     pathEl.textContent = f ? ltr(f.path) : '';
     pathEl.title = f?.path ?? '';
@@ -132,6 +182,15 @@ export function reviewView(ctx: Ctx): View {
       statusPill(statusOf(f, tags)),
     );
   };
+
+  const seeker = new Seeker(ctx.api, {
+    onPick: (id) => {
+      picker?.close();
+      if (stickyToast) showToast(null);
+      void ctrl.goTo(id);
+    },
+    tags: () => tags,
+  });
 
   const ctrl = new ReviewController(ctx.api, {
     render,
@@ -187,7 +246,9 @@ export function reviewView(ctx: Ctx): View {
       h('button', { class: 'primary', onclick: () => ctx.go('summary') }, 'Summary'),
       settingsButton(() => ctx.go('settings')),
     ),
+    scoreRow,
     h('div', { class: 'review-main' }, h('section', { class: 'viewer' }, stage, pickerSlot, toastSlot), side),
+    seeker.el,
     h(
       'footer',
       { class: 'key-hints t2' },
@@ -216,6 +277,7 @@ export function reviewView(ctx: Ctx): View {
       document.removeEventListener('keydown', onKey);
       window.clearTimeout(toastTimer);
       offScan();
+      seeker.destroy();
     },
   };
 }
