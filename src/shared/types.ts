@@ -2,6 +2,29 @@
 
 export type FileStatus = 'pending' | 'delete' | 'keep' | 'later';
 
+/** How an entry is listed. Links are never followed. */
+export type FileKind = 'file' | 'symlink' | 'shortcut';
+
+export interface FileEntry {
+  id: number;
+  rootId: number;
+  path: string;
+  name: string;
+  size: number;
+  /** Modified time, ms since epoch (integer). */
+  mtime: number;
+  status: FileStatus;
+  tagId: number | null;
+  kind: FileKind;
+}
+
+export interface ScanStatus {
+  /** True while any scan is running: counter shows "x / ?". */
+  scanning: boolean;
+  /** Files currently in the session. */
+  total: number;
+}
+
 export type ThemeSetting = 'system' | 'light' | 'dark';
 
 export interface SessionSettings {
@@ -53,6 +76,22 @@ export interface DanshariApi {
     remove(id: number): Promise<RemoveRootResult>;
     pickFolder(): Promise<string | null>;
   };
+  files: {
+    count(): Promise<number>;
+    /** Files in review order (roots in order added, then recursion order). */
+    list(offset: number, limit: number): Promise<FileEntry[]>;
+    get(id: number): Promise<FileEntry | null>;
+    /** 0-based position in review order, or -1. */
+    indexOf(id: number): Promise<number>;
+  };
+  scan: {
+    status(): Promise<ScanStatus>;
+    /** Rescan the folder containing this file, and its subfolders. */
+    rescanFolderOf(fileId: number): Promise<void>;
+    rescanAll(): Promise<void>;
+    /** Fires on scan progress and whenever the file list changes. */
+    onStatus(cb: (s: ScanStatus) => void): () => void;
+  };
 }
 
 export const IPC = {
@@ -63,4 +102,13 @@ export const IPC = {
   rootsDecisionCount: 'roots:decisionCount',
   rootsRemove: 'roots:remove',
   rootsPickFolder: 'roots:pickFolder',
+  filesCount: 'files:count',
+  filesList: 'files:list',
+  filesGet: 'files:get',
+  filesIndexOf: 'files:indexOf',
+  scanStatus: 'scan:status',
+  scanRescanFolderOf: 'scan:rescanFolderOf',
+  scanRescanAll: 'scan:rescanAll',
+  /** main to renderer event */
+  scanStatusEvent: 'scan:statusEvent',
 } as const;

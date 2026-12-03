@@ -98,3 +98,15 @@ export function removeRoot(rootId: number): RemoveRootResult {
     return { removed: info.changes > 0, decisionsLost: info.changes > 0 ? decisionsLost : 0 };
   })();
 }
+
+export function getRoot(rootId: number): Root | null {
+  return (
+    (getDb().prepare('SELECT id, path, position FROM roots WHERE id = ?').get(rootId) as
+      | Root
+      | undefined) ?? null
+  );
+}
+
+export function rootHasFiles(rootId: number): boolean {
+  return !!getDb().prepare('SELECT 1 FROM files WHERE root_id = ? LIMIT 1').get(rootId);
+}

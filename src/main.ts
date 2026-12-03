@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import started from 'electron-squirrel-startup';
 import { closeDb, openDb } from './main/db';
 import { registerIpc } from './main/ipc';
+import { scanner } from './main/scan';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -33,6 +34,8 @@ app.whenReady().then(() => {
   openDb(app.getPath('userData'));
   registerIpc();
   createWindow();
+  // Resume: rescan every root in the background (new / removed / changed).
+  void scanner.scanAll();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

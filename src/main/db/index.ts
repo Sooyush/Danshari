@@ -58,6 +58,11 @@ const MIGRATIONS: string[] = [
     created_at  INTEGER NOT NULL
   );
   `,
+  // v2: entry kind (symlinks / shortcuts are listed, never followed).
+  `
+  ALTER TABLE files ADD COLUMN kind TEXT NOT NULL DEFAULT 'file'
+    CHECK (kind IN ('file', 'symlink', 'shortcut'));
+  `,
 ];
 
 function migrate(conn: DB): void {
