@@ -1,6 +1,5 @@
 import { app, BrowserWindow } from 'electron';
-import path from 'node:path';
-import { TITLE_BAR_HEIGHT, windowColors } from './theme';
+import { TITLE_BAR_HEIGHT, themeIcon, windowColors } from './theme';
 
 export function createMainWindow(entry: string, preload: string): BrowserWindow {
   const colors = windowColors();
@@ -20,8 +19,7 @@ export function createMainWindow(entry: string, preload: string): BrowserWindow 
           titleBarStyle: 'hidden' as const,
           titleBarOverlay: { ...colors, height: TITLE_BAR_HEIGHT },
         }),
-    // Packaged builds take the icon from the executable / bundle.
-    icon: app.isPackaged ? undefined : path.join(app.getAppPath(), 'assets', 'icons', 'icon.png'),
+    icon: themeIcon(),
     webPreferences: {
       preload,
       contextIsolation: true,

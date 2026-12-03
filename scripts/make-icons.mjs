@@ -1,6 +1,8 @@
 // Export app icons from the master icon (docs/design/icon.html).
 // Writes assets/icons/: icon-dark.svg, icon-light.svg, icon.png (512),
-// icon.ico (16/24/32/48/256) and icon.icns. Run: node scripts/make-icons.mjs
+// icon.ico (16/24/32/48/256) and icon.icns (installer / executable / bundle),
+// plus icon-dark.png and icon-light.png (256) that the running app switches
+// between with the theme (window, taskbar, dock). Run: node scripts/make-icons.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
@@ -34,8 +36,8 @@ const LIGHT = variant({ bg: '#F1EFE8', fg: '#2C2C2A', ac: '#D85A30', hairline: '
 // App icon (.ico/.icns/.png) uses the dark variant.
 const MASTER = DARK;
 
-const png = (size) =>
-  sharp(Buffer.from(MASTER), { density: (72 * size) / 32 })
+const png = (size, svg = MASTER) =>
+  sharp(Buffer.from(svg), { density: (72 * size) / 32 })
     .resize(size, size)
     .png()
     .toBuffer();
@@ -91,6 +93,8 @@ const bySize = Object.fromEntries(await Promise.all(sizes.map(async (s) => [s, a
 writeNew(path.join(OUT, 'icon-dark.svg'), DARK);
 writeNew(path.join(OUT, 'icon-light.svg'), LIGHT);
 writeNew(path.join(OUT, 'icon.png'), bySize[512]);
+writeNew(path.join(OUT, 'icon-dark.png'), bySize[256]);
+writeNew(path.join(OUT, 'icon-light.png'), await png(256, LIGHT));
 writeNew(
   path.join(OUT, 'icon.ico'),
   ico([16, 24, 32, 48, 256].map((size) => ({ size, data: bySize[size] }))),

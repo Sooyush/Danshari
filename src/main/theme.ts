@@ -1,4 +1,5 @@
-import { BrowserWindow, nativeTheme } from 'electron';
+import { app, BrowserWindow, nativeImage, nativeTheme } from 'electron';
+import path from 'node:path';
 import { IPC, type ThemeSetting } from '../shared/types';
 
 export const TITLE_BAR_HEIGHT = 38;
@@ -17,9 +18,18 @@ export function windowColors(): { color: string; symbolColor: string } {
   return isDark() ? BAR.dark : BAR.light;
 }
 
+/** Theme-matched app icon for the running app (window, taskbar, dock). */
+export function themeIcon(): Electron.NativeImage {
+  const base = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'assets', 'icons');
+  return nativeImage.createFromPath(path.join(base, isDark() ? 'icon-dark.png' : 'icon-light.png'));
+}
+
 function broadcast(): void {
   const dark = isDark();
+  const icon = themeIcon();
+  if (process.platform === 'darwin' && !icon.isEmpty()) app.dock?.setIcon(icon);
   for (const win of BrowserWindow.getAllWindows()) {
+    if (process.platform !== 'darwin' && !icon.isEmpty()) win.setIcon(icon);
     win.setBackgroundColor(windowColors().color);
     if (process.platform !== 'darwin') {
       win.setTitleBarOverlay({ ...windowColors(), height: TITLE_BAR_HEIGHT });
@@ -37,4 +47,8 @@ export function applyThemeSetting(setting: ThemeSetting): void {
 export function initTheme(setting: ThemeSetting): void {
   nativeTheme.themeSource = setting;
   nativeTheme.on('updated', broadcast);
+  if (process.platform === 'darwin') {
+    const icon = themeIcon();
+    if (!icon.isEmpty()) app.dock?.setIcon(icon);
+  }
 }
