@@ -1,0 +1,123 @@
+/* src/renderer/styles/tokens.css — Danshari */
+
+:root {
+  /* type */
+  --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 14px; --fs-xl: 18px;
+  --fw-regular: 400; --fw-medium: 500;
+
+  /* shape / space */
+  --radius-sm: 4px; --radius: 6px; --radius-md: 8px; --radius-lg: 12px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --border-w: 0.5px;
+
+  /* sizes */
+  --thumb: 48px; --thumb-gap: 4px; --status-bar: 4px;
+  --side-panel: 210px; --win-min-w: 960px; --win-min-h: 640px;
+
+  /* motion */
+  --t-fast: 120ms; --toast-ms: 3000;
+
+  /* fixed brand */
+  --sumi: #2C2C2A; --washi: #F1EFE8; --vermilion: #D85A30;
+}
+
+/* ---------- LIGHT ---------- */
+:root, [data-theme="light"] {
+  --win-bg: #F1EFE8;        /* title bar, frame */
+  --c0: #E8E6DE;            /* viewer backdrop */
+  --c1: #FAF9F5;            /* content */
+  --c2: #FFFFFF;            /* cards, inputs, buttons */
+  --border: #D3D1C7;
+  --border-strong: #B4B2A9;
+  --text-1: #2C2C2A; --text-2: #5F5E5A; --text-3: #888780;
+
+  --btn-primary-bg: #2C2C2A; --btn-primary-fg: #F1EFE8;
+  --btn-secondary-bg: #E3ECF5; --btn-secondary-fg: #2F4A6B; --btn-secondary-bd: #9DB3CB; /* aizome */
+  --btn-danger-bg: #D85A30; --btn-danger-fg: #FFFFFF;
+
+  /* status */
+  --st-keep: #3B6D11;
+  --st-tag: #534AB7;
+  --st-delete: #D85A30;
+  --st-later: #BA7517;
+  --st-pending: #B4B2A9;
+
+  /* feedback */
+  --warn-bg: #FAEEDA; --warn-fg: #854F0B; --warn-bd: #EF9F27;
+  --rec-delete-bg: #FAECE7; --rec-delete-fg: #993C1D;
+  --error: #A32D2D;
+  --accent-trim: #D85A30;
+
+  /* icon */
+  --icon-bg: #F1EFE8; --icon-fg: #2C2C2A; --icon-cap: #D85A30; --icon-hairline: #D3D1C7;
+}
+
+/* ---------- DARK ---------- */
+[data-theme="dark"] {
+  --win-bg: #2C2C2A;
+  --c0: #1F1F1D;
+  --c1: #262624;
+  --c2: #343432;
+  --border: #444441;
+  --border-strong: #5F5E5A;
+  --text-1: #F1EFE8; --text-2: #B4B2A9; --text-3: #888780;
+
+  --btn-primary-bg: #F1EFE8; --btn-primary-fg: #2C2C2A;
+  --btn-secondary-bg: #1E2B3A; --btn-secondary-fg: #B5D4F4; --btn-secondary-bd: #3B5A7A;
+  --btn-danger-bg: #E8714A; --btn-danger-fg: #FFFFFF;
+
+  --st-keep: #639922;
+  --st-tag: #7F77DD;
+  --st-delete: #E8714A;
+  --st-later: #EF9F27;
+  --st-pending: #5F5E5A;
+
+  --warn-bg: #3A2A12; --warn-fg: #FAC775; --warn-bd: #854F0B;
+  --rec-delete-bg: #4A1B0C; --rec-delete-fg: #F5C4B3;
+  --error: #F09595;
+  --accent-trim: #E8714A;
+
+  --icon-bg: #2C2C2A; --icon-fg: #F1EFE8; --icon-cap: #D85A30; --icon-hairline: transparent;
+}
+
+/* follow OS when no explicit choice */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --win-bg: #2C2C2A; --c0: #1F1F1D; --c1: #262624; --c2: #343432;
+    --border: #444441; --border-strong: #5F5E5A;
+    --text-1: #F1EFE8; --text-2: #B4B2A9; --text-3: #888780;
+    --btn-primary-bg: #F1EFE8; --btn-primary-fg: #2C2C2A;
+    --btn-secondary-bg: #1E2B3A; --btn-secondary-fg: #B5D4F4; --btn-secondary-bd: #3B5A7A;
+    --btn-danger-bg: #E8714A;
+    --st-keep: #639922; --st-tag: #7F77DD; --st-delete: #E8714A; --st-later: #EF9F27; --st-pending: #5F5E5A;
+    --warn-bg: #3A2A12; --warn-fg: #FAC775; --warn-bd: #854F0B;
+    --rec-delete-bg: #4A1B0C; --rec-delete-fg: #F5C4B3;
+    --error: #F09595; --accent-trim: #E8714A;
+    --icon-bg: #2C2C2A; --icon-fg: #F1EFE8; --icon-hairline: transparent;
+  }
+}
+
+/* ---------- base components ---------- */
+button {
+  font: inherit; font-size: var(--fs-sm);
+  padding: 4px 12px; border-radius: var(--radius);
+  border: var(--border-w) solid var(--border-strong);
+  background: var(--c2); color: var(--text-1); cursor: pointer;
+}
+button.primary   { background: var(--btn-primary-bg); color: var(--btn-primary-fg); border-color: var(--btn-primary-bg); }
+button.secondary { background: var(--btn-secondary-bg); color: var(--btn-secondary-fg); border-color: var(--btn-secondary-bd); }
+button.danger    { background: var(--btn-danger-bg); color: var(--btn-danger-fg); border-color: var(--btn-danger-bg); }
+button:disabled  { opacity: .45; cursor: not-allowed; }
+
+.thumb { width: var(--thumb); height: var(--thumb); border-radius: var(--radius-sm); position: relative; overflow: hidden; }
+.thumb::after { content: ""; position: absolute; inset: auto 0 0 0; height: var(--status-bar); background: var(--status, var(--st-pending)); }
+.thumb[data-status="keep"]    { --status: var(--st-keep); }
+.thumb[data-status="tag"]     { --status: var(--st-tag); }
+.thumb[data-status="delete"]  { --status: var(--st-delete); }
+.thumb[data-status="later"]   { --status: var(--st-later); }
+.thumb[data-status="pending"] { --status: var(--st-pending); }
+.thumb.current { outline: 2px solid var(--text-1); outline-offset: 1px; }
+
+.mono { font-family: var(--font-mono); }

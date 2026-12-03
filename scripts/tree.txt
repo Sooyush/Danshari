@@ -1,0 +1,38 @@
+﻿danshari/
+|-- docs/
+|   |-- design/
+|   |   |-- mockups/
+|   |   |   |-- danshari_cant_decode_aizome_buttons.html
+|   |   |   |-- danshari_crop_unsupported_warning.html
+|   |   |   |-- danshari_ocr_crop_decode_clash.html
+|   |   |   |-- danshari_review_screen_dark_light.html
+|   |   |   |-- danshari_settings_tags_ocr.html
+|   |   |   |-- danshari_start_roots_screen.html
+|   |   |   |-- danshari_start_roots_screen_light_v2.html
+|   |   |   |-- danshari_summary_actions_flow.html
+|   |   |   `-- danshari_viewer_states_and_notices.html
+|   |   |-- icon.html
+|   |   `-- theme.md
+|   `-- SPEC.md
+|-- src/
+|   |-- declarations.d.ts
+|   |-- index.css
+|   |-- index.html
+|   |-- main.ts
+|   |-- preload.ts
+|   `-- renderer.ts
+|-- .gitignore
+|-- .oxfmtrc.json
+|-- .oxlintrc.json
+|-- claude.md
+|-- forge.config.mts
+|-- LICENSE
+|-- package.json
+|-- package-lock.json
+|-- README.md
+|-- tree.ps1
+|-- tsconfig.json
+|-- webpack.main.config.ts
+|-- webpack.plugins.ts
+|-- webpack.renderer.config.ts
+`-- webpack.rules.ts
