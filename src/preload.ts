@@ -19,6 +19,16 @@ const api: DanshariApi = {
   session: {
     get: () => ipcRenderer.invoke(IPC.sessionGet),
     updateSettings: (patch) => ipcRenderer.invoke(IPC.sessionUpdateSettings, patch),
+    setLastFile: (id) => ipcRenderer.invoke(IPC.sessionSetLastFile, id),
+  },
+  tags: {
+    list: () => ipcRenderer.invoke(IPC.tagsList),
+  },
+  review: {
+    decide: (id, decision, tagId) => ipcRenderer.invoke(IPC.reviewDecide, id, decision, tagId),
+    undo: () => ipcRenderer.invoke(IPC.reviewUndo),
+    nextUndecided: (after) => ipcRenderer.invoke(IPC.reviewNextUndecided, after),
+    undecidedCount: () => ipcRenderer.invoke(IPC.reviewUndecidedCount),
   },
   roots: {
     list: () => ipcRenderer.invoke(IPC.rootsList),

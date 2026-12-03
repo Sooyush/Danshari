@@ -31,3 +31,25 @@ export function relativeLabel(child: string, parent: string): string {
   const rest = child.slice(parent.replace(/[\\/]+$/, '').length).replace(/^[\\/]+/, '');
   return `${baseName(parent)}/${rest.replace(/\\/g, '/')}`;
 }
+
+const UNITS = ['KB', 'MB', 'GB', 'TB'];
+
+/** Human file size: 512 B, 3.2 MB, 14 GB. */
+export function bytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  let v = n / 1024;
+  let i = 0;
+  while (v >= 1024 && i < UNITS.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${UNITS[i]}`;
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** YYYY-MM-DD in local time. */
+export function isoDate(ms: number): string {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}

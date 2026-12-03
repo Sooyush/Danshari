@@ -2,6 +2,15 @@
 
 export type FileStatus = 'pending' | 'delete' | 'keep' | 'later';
 
+/** What the arrow keys record (Left / Right / Up). */
+export type Decision = 'delete' | 'keep' | 'later';
+
+export type UndoResult =
+  | { kind: 'undone'; file: FileEntry; remaining: number }
+  /** 5 steps already undone. */
+  | { kind: 'limit' }
+  | { kind: 'empty' };
+
 /** How an entry is listed. Links are never followed. */
 export type FileKind = 'file' | 'symlink' | 'shortcut';
 
@@ -91,6 +100,18 @@ export interface DanshariApi {
   session: {
     get(): Promise<SessionState>;
     updateSettings(patch: Partial<SessionSettings>): Promise<SessionSettings>;
+    /** Remember the current file so the review resumes there. */
+    setLastFile(fileId: number | null): Promise<void>;
+  };
+  tags: {
+    list(): Promise<Tag[]>;
+  };
+  review: {
+    decide(fileId: number, decision: Decision, tagId: number | null): Promise<FileEntry | null>;
+    undo(): Promise<UndoResult>;
+    /** First Pending/Later file after this one in review order; null = from the start. */
+    nextUndecided(afterFileId: number | null): Promise<FileEntry | null>;
+    undecidedCount(): Promise<number>;
   };
   roots: {
     list(): Promise<Root[]>;
@@ -128,6 +149,12 @@ export const IPC = {
   rootsRemove: 'roots:remove',
   rootsPickFolder: 'roots:pickFolder',
   rootsScores: 'roots:scores',
+  sessionSetLastFile: 'session:setLastFile',
+  tagsList: 'tags:list',
+  reviewDecide: 'review:decide',
+  reviewUndo: 'review:undo',
+  reviewNextUndecided: 'review:nextUndecided',
+  reviewUndecidedCount: 'review:undecidedCount',
   themeIsDarkSync: 'theme:isDarkSync',
   /** main to renderer event */
   themeChanged: 'theme:changed',
