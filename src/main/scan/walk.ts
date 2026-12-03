@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FileKind } from '../../shared/types';
@@ -55,15 +56,16 @@ export async function walk(
     if (isCancelled()) return result;
     const dir = stack.pop() as string;
 
-    let dirents;
+    const dirents: Dirent[] = [];
     try {
-      dirents = await fs.readdir(dir, { withFileTypes: true });
+      // Read the folder fully before sorting and emitting.
+      for await (const d of await fs.opendir(dir, { bufferSize: 256 })) dirents.push(d);
     } catch (err) {
       if (!isGone(err)) result.unreadableDirs.push(dir);
       continue;
     }
 
-    const fileDirents = [];
+    const fileDirents: Dirent[] = [];
     const subdirs: string[] = [];
     for (const d of dirents) {
       if (d.isSymbolicLink() || d.isFile()) fileDirents.push(d);

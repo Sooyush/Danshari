@@ -10,7 +10,8 @@ in this repo. Do not re-scaffold. App name: Danshari.
   main process via IPC through a preload script.
 - SQLite via better-sqlite3, database in app.getPath('userData').
 - OCR: tesseract.js. Crop: cropperjs (UI) + sharp (saving). Video: ffmpeg-static +
-  fluent-ffmpeg. Scanning: fast-glob (streaming).
+  fluent-ffmpeg. Scanning: custom recursive fs.promises.opendir (no dependency), yielding files
+  progressively in recursion order.
 - HEIC/HEIF and camera RAW previews: prebuilt sharp cannot read these. Decode via
   ffmpeg or a dedicated decoder (e.g. heic-decode, libraw-based) to a preview.
 - Native modules (better-sqlite3, sharp) and the ffmpeg binary must be excluded from
@@ -62,6 +63,8 @@ in this repo. Do not re-scaffold. App name: Danshari.
 - Recursion order: depth-first from each root; a folder's own files come before its
   subfolders. Roots in the order they were added.
 - Sorting within a folder: natural sort (file2 before file10), case-insensitive.
+- Read each folder fully, natural-sort its entries, emit files first, then recurse
+  into subfolders.
 - Include hidden and system files (see HIDDEN & SYSTEM FILES).
 - Symlinks, Windows shortcuts (.lnk) and macOS aliases: never followed. Listed as a
   file and shown with info (type and target path).
