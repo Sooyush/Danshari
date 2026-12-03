@@ -205,6 +205,64 @@ export interface CacheInfo {
   bytes: number;
 }
 
+// ---------- end of review ----------
+
+export interface SummaryTotals {
+  delete: { count: number; bytes: number };
+  tagged: { count: number; tags: number };
+  keep: number;
+  later: number;
+  pending: number;
+}
+
+/** Summary sections; 'skipped' = later + pending. */
+export type SummaryGroup = 'delete' | 'tagged' | 'keep' | 'skipped';
+
+export interface TagGroup {
+  tag: Tag;
+  count: number;
+  /** Target folder doesn't exist yet: Move creates it ("new folder"). */
+  newFolder: boolean;
+}
+
+export interface MoveClash {
+  fileId: number;
+  name: string;
+  path: string;
+  targetDir: string;
+  tagLabel: string;
+  /** "name (1).ext" etc., first free name in the target folder. */
+  suggestion: string;
+}
+
+export interface MovePlan {
+  /** Tagged files that would move (already in their folder: not counted). */
+  total: number;
+  clashes: MoveClash[];
+  newFolders: string[];
+}
+
+export type ClashChoice = 'keep-both' | 'skip';
+
+export interface ActionFailure {
+  path: string;
+  reason: string;
+}
+
+export interface ActionResult {
+  kind: 'trash' | 'move';
+  done: number;
+  /** Skipped by the user (move clashes). */
+  skipped: number;
+  failed: ActionFailure[];
+}
+
+export interface ActionProgress {
+  kind: 'trash' | 'move';
+  done: number;
+  total: number;
+}
+
 /** API exposed on window.danshari by the preload script. */
 export interface DanshariApi {
   app: {
@@ -278,6 +336,24 @@ export interface DanshariApi {
     /** Reveal a sibling of this file by name (e.g. an existing crop copy). */
     showSibling(fileId: number, name: string): Promise<void>;
     copyText(text: string): Promise<void>;
+    /** Open the target folder of this file's tag (Move clash list). */
+    openTagFolder(fileId: number): Promise<void>;
+  };
+  summary: {
+    totals(): Promise<SummaryTotals>;
+    /** Files of a section in review order. */
+    list(group: SummaryGroup, offset: number, limit: number): Promise<FileEntry[]>;
+    tagGroups(): Promise<TagGroup[]>;
+    /** Back to Pending Review, tag cleared. Not undoable; not in the undo history. */
+    unmark(fileId: number): Promise<void>;
+  };
+  actions: {
+    /** Move every To-be-deleted file to the Recycle Bin / Trash. */
+    trash(): Promise<ActionResult>;
+    planMove(): Promise<MovePlan>;
+    /** Choices for clashing files by file id (default: skip). */
+    move(choices: Record<number, ClashChoice>): Promise<ActionResult>;
+    onProgress(cb: (p: ActionProgress) => void): () => void;
   };
   thumbs: {
     cacheInfo(): Promise<CacheInfo>;
@@ -337,6 +413,16 @@ export const IPC = {
   shellShowFile: 'shell:showFile',
   shellShowSibling: 'shell:showSibling',
   shellCopyText: 'shell:copyText',
+  shellOpenTagFolder: 'shell:openTagFolder',
   thumbsCacheInfo: 'thumbs:cacheInfo',
   thumbsClearCache: 'thumbs:clearCache',
+  summaryTotals: 'summary:totals',
+  summaryList: 'summary:list',
+  summaryTagGroups: 'summary:tagGroups',
+  summaryUnmark: 'summary:unmark',
+  actionsTrash: 'actions:trash',
+  actionsPlanMove: 'actions:planMove',
+  actionsMove: 'actions:move',
+  /** main to renderer event */
+  actionsProgress: 'actions:progress',
 } as const;

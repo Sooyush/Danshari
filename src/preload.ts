@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { MEDIA_SCHEME } from './shared/media';
-import { IPC, type DanshariApi, type MediaProgress, type ScanStatus } from './shared/types';
+import { IPC, type ActionProgress, type DanshariApi, type MediaProgress, type ScanStatus } from './shared/types';
 
 const api: DanshariApi = {
   app: {
@@ -70,6 +70,23 @@ const api: DanshariApi = {
     showFile: (id) => ipcRenderer.invoke(IPC.shellShowFile, id),
     showSibling: (id, name) => ipcRenderer.invoke(IPC.shellShowSibling, id, name),
     copyText: (text) => ipcRenderer.invoke(IPC.shellCopyText, text),
+    openTagFolder: (id) => ipcRenderer.invoke(IPC.shellOpenTagFolder, id),
+  },
+  summary: {
+    totals: () => ipcRenderer.invoke(IPC.summaryTotals),
+    list: (group, offset, limit) => ipcRenderer.invoke(IPC.summaryList, group, offset, limit),
+    tagGroups: () => ipcRenderer.invoke(IPC.summaryTagGroups),
+    unmark: (id) => ipcRenderer.invoke(IPC.summaryUnmark, id),
+  },
+  actions: {
+    trash: () => ipcRenderer.invoke(IPC.actionsTrash),
+    planMove: () => ipcRenderer.invoke(IPC.actionsPlanMove),
+    move: (choices) => ipcRenderer.invoke(IPC.actionsMove, choices),
+    onProgress: (cb) => {
+      const handler = (_e: Electron.IpcRendererEvent, p: ActionProgress) => cb(p);
+      ipcRenderer.on(IPC.actionsProgress, handler);
+      return () => ipcRenderer.removeListener(IPC.actionsProgress, handler);
+    },
   },
   thumbs: {
     cacheInfo: () => ipcRenderer.invoke(IPC.thumbsCacheInfo),

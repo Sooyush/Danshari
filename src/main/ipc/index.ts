@@ -11,7 +11,9 @@ import { copyName, cropCopy, trimCopy } from '../media/edit';
 import { ocrLanguages, recognize } from '../media/ocr';
 import { cancelPreview, mediaInfo, preparePreview, textPreview, videoFrames } from '../media/preview';
 import { clearThumbCache, thumbCacheInfo } from '../media/thumbs';
-import type { CopyKind, CropRect } from '../../shared/types';
+import type { ClashChoice, CopyKind, CropRect, SummaryGroup } from '../../shared/types';
+import { summaryList, summaryTotals, tagGroups, unmark } from '../actions/summary';
+import { moveTagged, planMove, trashTbd } from '../actions/run';
 
 function assertString(v: unknown, name: string): string {
   if (typeof v !== 'string' || v.length === 0) throw new TypeError(`${name} must be a string`);
@@ -144,8 +146,34 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.shellCopyText, (_e, text: unknown) => {
     if (typeof text === 'string') clipboard.writeText(text);
   });
+  ipcMain.handle(IPC.shellOpenTagFolder, async (_e, id: unknown) => {
+    const f = getFile(assertInt(id));
+    const tag = f?.tagId != null ? listTags().find((t) => t.id === f.tagId) : undefined;
+    if (tag && path.isAbsolute(tag.folder)) await shell.openPath(tag.folder);
+  });
   ipcMain.handle(IPC.thumbsCacheInfo, () => thumbCacheInfo());
   ipcMain.handle(IPC.thumbsClearCache, () => clearThumbCache());
+
+  // ---- end of review ----
+  ipcMain.handle(IPC.summaryTotals, () => summaryTotals());
+  ipcMain.handle(IPC.summaryList, (_e, group: unknown, offset: unknown, limit: unknown) => {
+    if (!['delete', 'tagged', 'keep', 'skipped'].includes(group as string)) throw new TypeError('invalid group');
+    return summaryList(group as SummaryGroup, assertInt(offset, 'offset'), Math.min(assertInt(limit, 'limit'), MAX_PAGE));
+  });
+  ipcMain.handle(IPC.summaryTagGroups, () => tagGroups());
+  ipcMain.handle(IPC.summaryUnmark, (_e, id: unknown) => {
+    unmark(assertInt(id));
+    scanner.emit();
+  });
+  ipcMain.handle(IPC.actionsTrash, () => trashTbd());
+  ipcMain.handle(IPC.actionsPlanMove, () => planMove());
+  ipcMain.handle(IPC.actionsMove, (_e, choices: unknown) => {
+    const out: Record<number, ClashChoice> = {};
+    for (const [k, v] of Object.entries((choices ?? {}) as Record<string, unknown>)) {
+      if (v === 'keep-both' || v === 'skip') out[assertInt(Number(k))] = v;
+    }
+    return moveTagged(out);
+  });
 
   scanner.onStatus((status) => {
     for (const win of BrowserWindow.getAllWindows()) {

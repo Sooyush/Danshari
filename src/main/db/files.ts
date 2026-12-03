@@ -5,7 +5,7 @@ import { compareRecursion, relSegments } from '../scan/order';
 import { getDb } from './index';
 import { isInside, samePath } from './roots';
 
-interface FileRow {
+export interface FileRow {
   id: number;
   root_id: number;
   path: string;
@@ -16,9 +16,9 @@ interface FileRow {
   kind: FileKind;
 }
 
-const COLS = 'f.id, f.root_id, f.path, f.size, f.mtime, f.status, f.tag_id, f.kind';
+export const COLS = 'f.id, f.root_id, f.path, f.size, f.mtime, f.status, f.tag_id, f.kind';
 
-function toEntry(r: FileRow): FileEntry {
+export function toEntry(r: FileRow): FileEntry {
   return {
     id: r.id,
     rootId: r.root_id,
