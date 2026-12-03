@@ -1,9 +1,9 @@
 {
-  "name": "danshari-temp",
-  "productName": "danshari-temp",
+  "name": "danshari",
+  "productName": "Danshari",
   "version": "1.0.0",
   "private": true,
-  "description": "My Electron application description",
+  "description": "Review, tag, move and delete files.",
   "keywords": [],
   "license": "MIT",
   "author": {
@@ -18,7 +18,8 @@
     "release": "electron-forge release",
     "lint": "oxlint && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt --write",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
@@ -45,6 +46,7 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
+    "@tabler/icons-webfont": "^3.42.0",
     "better-sqlite3": "^13.2.0",
     "cropperjs": "^2.3.1",
     "electron-squirrel-startup": "^1.0.1",

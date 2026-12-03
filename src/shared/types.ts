@@ -53,9 +53,21 @@ export interface Tag {
 
 export type AddRootResult =
   | { kind: 'added'; root: Root; replaced: Root[] }
-  | { kind: 'nested'; parent: Root }
+  | { kind: 'nested'; path: string; parent: Root }
   | { kind: 'duplicate'; existing: Root }
   | { kind: 'invalid'; reason: string };
+
+/** Review score: OK = kept (plain or tagged), TBD = to delete, PR = pending + later. */
+export interface Score {
+  total: number;
+  ok: number;
+  tbd: number;
+  pr: number;
+}
+
+export interface RootScore extends Score {
+  rootId: number;
+}
 
 export interface RemoveRootResult {
   removed: boolean;
@@ -64,6 +76,18 @@ export interface RemoveRootResult {
 
 /** API exposed on window.danshari by the preload script. */
 export interface DanshariApi {
+  app: {
+    platform: NodeJS.Platform;
+  };
+  theme: {
+    /** Effective theme right now (sync, for first paint). */
+    isDark(): boolean;
+    onChange(cb: (dark: boolean) => void): () => void;
+  };
+  paths: {
+    /** Absolute path of a dropped File. */
+    forFile(file: File): string;
+  };
   session: {
     get(): Promise<SessionState>;
     updateSettings(patch: Partial<SessionSettings>): Promise<SessionSettings>;
@@ -75,6 +99,7 @@ export interface DanshariApi {
     decisionCount(id: number): Promise<number>;
     remove(id: number): Promise<RemoveRootResult>;
     pickFolder(): Promise<string | null>;
+    scores(): Promise<RootScore[]>;
   };
   files: {
     count(): Promise<number>;
@@ -102,6 +127,10 @@ export const IPC = {
   rootsDecisionCount: 'roots:decisionCount',
   rootsRemove: 'roots:remove',
   rootsPickFolder: 'roots:pickFolder',
+  rootsScores: 'roots:scores',
+  themeIsDarkSync: 'theme:isDarkSync',
+  /** main to renderer event */
+  themeChanged: 'theme:changed',
   filesCount: 'files:count',
   filesList: 'files:list',
   filesGet: 'files:get',

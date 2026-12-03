@@ -54,7 +54,7 @@ export function addRoot(input: string): AddRootResult {
   if (dup) return { kind: 'duplicate', existing: dup };
 
   const parent = existing.find((r) => isInside(dir, r.path));
-  if (parent) return { kind: 'nested', parent };
+  if (parent) return { kind: 'nested', path: dir, parent };
 
   const replaced = existing.filter((r) => isInside(r.path, dir));
 

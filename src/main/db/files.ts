@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { FileEntry, FileKind, FileStatus } from '../../shared/types';
+import type { FileEntry, FileKind, FileStatus, RootScore } from '../../shared/types';
 import type { ScannedEntry } from '../scan/walk';
 import { compareRecursion, relSegments } from '../scan/order';
 import { getDb } from './index';
@@ -167,4 +167,18 @@ export function renumberRoot(rootId: number, rootPath: string): void {
       if (r.order_index !== i + 1) upd.run(i + 1, r.id);
     });
   })();
+}
+
+export function scoresByRoot(): RootScore[] {
+  return getDb()
+    .prepare(
+      `SELECT r.id AS rootId,
+              COUNT(f.id) AS total,
+              COALESCE(SUM(f.status = 'keep'), 0) AS ok,
+              COALESCE(SUM(f.status = 'delete'), 0) AS tbd,
+              COALESCE(SUM(f.status IN ('pending', 'later')), 0) AS pr
+         FROM roots r LEFT JOIN files f ON f.root_id = r.id
+        GROUP BY r.id ORDER BY r.position`,
+    )
+    .all() as RootScore[];
 }

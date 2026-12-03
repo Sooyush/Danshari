@@ -1,8 +1,11 @@
 import { app, BrowserWindow } from 'electron';
 import started from 'electron-squirrel-startup';
 import { closeDb, openDb } from './main/db';
+import { getSession } from './main/db/session';
 import { registerIpc } from './main/ipc';
 import { scanner } from './main/scan';
+import { initTheme } from './main/theme';
+import { createMainWindow } from './main/window';
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string;
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string;
@@ -12,26 +15,12 @@ if (started) {
   app.quit();
 }
 
-const createWindow = (): void => {
-  const mainWindow = new BrowserWindow({
-    height: 640,
-    width: 960,
-    webPreferences: {
-      preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-
-  mainWindow.loadURL(MAIN_WINDOW_WEBPACK_ENTRY);
-
-  if (!app.isPackaged) {
-    mainWindow.webContents.openDevTools();
-  }
-};
+const createWindow = () =>
+  createMainWindow(MAIN_WINDOW_WEBPACK_ENTRY, MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY);
 
 app.whenReady().then(() => {
   openDb(app.getPath('userData'));
+  initTheme(getSession().settings.theme);
   registerIpc();
   createWindow();
   // Resume: rescan every root in the background (new / removed / changed).

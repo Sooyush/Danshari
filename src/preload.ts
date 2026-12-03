@@ -1,7 +1,21 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { IPC, type DanshariApi, type ScanStatus } from './shared/types';
 
 const api: DanshariApi = {
+  app: {
+    platform: process.platform,
+  },
+  theme: {
+    isDark: () => ipcRenderer.sendSync(IPC.themeIsDarkSync) as boolean,
+    onChange: (cb) => {
+      const handler = (_e: Electron.IpcRendererEvent, dark: boolean) => cb(dark);
+      ipcRenderer.on(IPC.themeChanged, handler);
+      return () => ipcRenderer.removeListener(IPC.themeChanged, handler);
+    },
+  },
+  paths: {
+    forFile: (file) => webUtils.getPathForFile(file),
+  },
   session: {
     get: () => ipcRenderer.invoke(IPC.sessionGet),
     updateSettings: (patch) => ipcRenderer.invoke(IPC.sessionUpdateSettings, patch),
@@ -12,6 +26,7 @@ const api: DanshariApi = {
     decisionCount: (id) => ipcRenderer.invoke(IPC.rootsDecisionCount, id),
     remove: (id) => ipcRenderer.invoke(IPC.rootsRemove, id),
     pickFolder: () => ipcRenderer.invoke(IPC.rootsPickFolder),
+    scores: () => ipcRenderer.invoke(IPC.rootsScores),
   },
   files: {
     count: () => ipcRenderer.invoke(IPC.filesCount),

@@ -2,7 +2,8 @@ import { BrowserWindow, dialog, ipcMain } from 'electron';
 import { IPC, type SessionSettings } from '../../shared/types';
 import { getSession, updateSettings } from '../db/session';
 import { addRoot, countDecisions, listRoots, removeRoot } from '../db/roots';
-import { countFiles, getFile, indexOfFile, listFiles } from '../db/files';
+import { countFiles, getFile, indexOfFile, listFiles, scoresByRoot } from '../db/files';
+import { applyThemeSetting, isDark } from '../theme';
 import { scanner } from '../scan';
 
 function assertString(v: unknown, name: string): string {
@@ -21,9 +22,14 @@ const MAX_PAGE = 5000;
 
 export function registerIpc(): void {
   ipcMain.handle(IPC.sessionGet, () => getSession());
-  ipcMain.handle(IPC.sessionUpdateSettings, (_e, patch: unknown) =>
-    updateSettings((patch ?? {}) as Partial<SessionSettings>),
-  );
+  ipcMain.handle(IPC.sessionUpdateSettings, (_e, patch: unknown) => {
+    const next = updateSettings((patch ?? {}) as Partial<SessionSettings>);
+    applyThemeSetting(next.theme);
+    return next;
+  });
+  ipcMain.on(IPC.themeIsDarkSync, (e) => {
+    e.returnValue = isDark();
+  });
 
   ipcMain.handle(IPC.rootsList, () => listRoots());
   ipcMain.handle(IPC.rootsAdd, (_e, p: unknown) => {
@@ -43,6 +49,8 @@ export function registerIpc(): void {
     const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0];
   });
+
+  ipcMain.handle(IPC.rootsScores, () => scoresByRoot());
 
   ipcMain.handle(IPC.filesCount, () => countFiles());
   ipcMain.handle(IPC.filesList, (_e, offset: unknown, limit: unknown) =>
